@@ -1,0 +1,20 @@
+#!/usr/bin/env bash
+# Google external-account executable source: prints this orb's Amp ID token for
+# the YNAB amp-orbs workload identity provider (infrastructure/bootstrap).
+# The audience is set by .agents/setup from GCP_PROVIDER.
+set -euo pipefail
+
+audience="https://iam.googleapis.com/${YNAB_GCP_PROVIDER:?run .agents/setup after the bootstrap apply}"
+AMP_ID_TOKEN="$(amp orb id-token --audience "$audience")" python3 -I -c '
+import base64, json, os
+token = os.environ["AMP_ID_TOKEN"]
+payload = token.split(".")[1]
+payload += "=" * (-len(payload) % 4)
+print(json.dumps({
+    "version": 1,
+    "success": True,
+    "token_type": "urn:ietf:params:oauth:token-type:id_token",
+    "id_token": token,
+    "expiration_time": json.loads(base64.urlsafe_b64decode(payload))["exp"],
+}))
+'

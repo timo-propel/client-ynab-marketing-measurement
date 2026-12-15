@@ -1,0 +1,182 @@
+#!/usr/bin/env bash
+# Prepares a fresh Amp orb: pinned Python environments for dbt and the jobs,
+# OpenTofu, and a warm Google provider cache. Idempotent and credential-free.
+set -euo pipefail
+
+repo_root="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
+cd "$repo_root"
+
+DBT_PYTHON=3.12.12  # dbt/SETUP.md
+JOBS_PYTHON=3.13    # jobs/*/Dockerfile base images
+TOFU_VERSION=1.13.10
+GCLOUD_VERSION=594.0.1
+venvs="$HOME/.venvs"
+dbt_venv="$venvs/ynab-dbt"
+jobs_venv="$venvs/ynab-jobs"
+bin_dir="$HOME/.local/bin"
+plugin_cache="$HOME/.terraform.d/plugin-cache"
+gcp_dir="$HOME/.config/ynab-gcp"
+# Output amp_workload_identity_provider of infrastructure/bootstrap.
+GCP_PROVIDER=""
+
+step() {
+  local name=$1 start=$SECONDS
+  shift
+  echo "==> $name"
+  "$@"
+  echo "<== $name ($((SECONDS - start))s)"
+}
+
+ensure_venv() {
+  local dir=$1 python=$2
+  if [[ ! -x "$dir/bin/python" ]] || ! "$dir/bin/python" -c "import sys; sys.exit(not '.'.join(map(str, sys.version_info[:3])).startswith('$python'))"; then
+    rm -rf "$dir"
+    uv venv --quiet --python "$python" "$dir"
+  fi
+}
+
+install_dbt() {
+  ensure_venv "$dbt_venv" "$DBT_PYTHON"
+  # requirements.txt applies dbt/constraints.txt itself.
+  (cd dbt && uv pip install --quiet --python "$dbt_venv/bin/python" -r requirements.txt)
+  mkdir -p "$bin_dir"
+  ln -sfn "$dbt_venv/bin/dbt" "$bin_dir/dbt"
+}
+
+install_jobs() {
+  ensure_venv "$jobs_venv" "$JOBS_PYTHON"
+  local reqs=() file
+  for file in jobs/*/requirements.txt; do
+    [[ -f "$file" ]] && reqs+=(-r "$file")
+  done
+  if (( ${#reqs[@]} )); then
+    uv pip install --quiet --python "$jobs_venv/bin/python" "${reqs[@]}"
+  fi
+}
+
+install_tofu() {
+  local dest="$HOME/.local/opt/tofu-$TOFU_VERSION"
+  if [[ ! -x "$dest/tofu" ]]; then
+    local tmp
+    tmp="$(mktemp -d)"
+    curl -fsSL -o "$tmp/tofu.zip" \
+      "https://github.com/opentofu/opentofu/releases/download/v${TOFU_VERSION}/tofu_${TOFU_VERSION}_linux_amd64.zip"
+    mkdir -p "$dest"
+    python3 -c "import sys, zipfile; zipfile.ZipFile(sys.argv[1]).extractall(sys.argv[2])" "$tmp/tofu.zip" "$dest"
+    chmod +x "$dest/tofu"
+    rm -rf "$tmp"
+  fi
+  mkdir -p "$bin_dir"
+  ln -sfn "$dest/tofu" "$bin_dir/tofu"
+}
+
+install_gcloud() {
+  local dest="$HOME/.local/opt/google-cloud-sdk-$GCLOUD_VERSION"
+  if [[ ! -x "$dest/bin/gcloud" ]]; then
+    local tmp
+    tmp="$(mktemp -d)"
+    curl -fsSL "https://dl.google.com/dl/cloudsdk/channels/rapid/downloads/google-cloud-cli-${GCLOUD_VERSION}-linux-x86_64.tar.gz" \
+      | tar -xz -C "$tmp"
+    rm -rf "$dest"
+    mv "$tmp/google-cloud-sdk" "$dest"
+    rm -rf "$tmp"
+  fi
+  mkdir -p "$bin_dir"
+  local tool
+  for tool in gcloud gsutil bq; do
+    ln -sfn "$dest/bin/$tool" "$bin_dir/$tool"
+  done
+}
+
+warm_provider_cache() {
+  # Initialise a throwaway root with the repository's pinned provider so later
+  # `tofu init` runs (including -backend=false in checks) reuse the cache
+  # without touching infrastructure/*/.terraform.
+  mkdir -p "$plugin_cache"
+  local tmp
+  tmp="$(mktemp -d)"
+  cp infrastructure/modules/scheduled_job/versions.tf "$tmp/versions.tf"
+  TF_PLUGIN_CACHE_DIR="$plugin_cache" "$bin_dir/tofu" -chdir="$tmp" init -backend=false -input=false -no-color >/dev/null
+  rm -rf "$tmp"
+}
+
+# Replaces this setup's delimited block in a file, so reruns on a stale snapshot
+# apply changed content. legacy_pattern removes blocks from earlier versions.
+write_block() {
+  local file=$1 name=$2 legacy_pattern=$3 content=$4
+  mkdir -p "$(dirname "$file")"
+  touch "$file"
+  BLOCK="$content" python3 -I - "$file" "$name" "$legacy_pattern" <<'PY'
+import os, re, sys
+path, name, legacy = sys.argv[1:]
+begin, end = f"# >>> ynab {name} >>>", f"# <<< ynab {name} <<<"
+text = open(path).read()
+text = re.sub(rf"\n*{re.escape(begin)}\n.*?{re.escape(end)}\n", "\n", text, flags=re.S)
+text = re.sub(legacy, "\n", text, flags=re.S | re.M)
+open(path, "w").write(f"{text.rstrip()}\n\n{begin}\n{os.environ['BLOCK'].strip()}\n{end}\n")
+PY
+}
+
+write_gcp_credentials() {
+  # External-account configs: Google clients run .agents/gcp-identity for a
+  # fresh Amp ID token and impersonate the account. They hold no secret.
+  local account
+  if [[ -z "$GCP_PROVIDER" ]]; then
+    echo "GCP_PROVIDER is empty until the bootstrap apply; skipping Google credentials"
+    return
+  fi
+  mkdir -p "$gcp_dir"
+  for account in analytics-agent infra-deploy; do
+    cat >"$gcp_dir/$account.json" <<EOF
+{
+  "type": "external_account",
+  "audience": "//iam.googleapis.com/$GCP_PROVIDER",
+  "subject_token_type": "urn:ietf:params:oauth:token-type:id_token",
+  "token_url": "https://sts.googleapis.com/v1/token",
+  "service_account_impersonation_url": "https://iamcredentials.googleapis.com/v1/projects/-/serviceAccounts/$account@propel-ynab-rt.iam.gserviceaccount.com:generateAccessToken",
+  "credential_source": {
+    "executable": {
+      "command": "$repo_root/.agents/gcp-identity",
+      "timeout_millis": 30000
+    }
+  }
+}
+EOF
+  done
+}
+
+persist_environment() {
+  write_block "$HOME/.bash_profile" "orb environment" \
+    '\n*^# ynab orb environment\n.*?^export DBT_SEND_ANONYMOUS_USAGE_STATS=false\n(export CLOUDSDK_CORE_DISABLE_PROMPTS=1\n)?' "
+case \":\$PATH:\" in
+  *\":$jobs_venv/bin:\"*) ;;
+  *) export PATH=\"$jobs_venv/bin:\$PATH\" ;;
+esac
+export TF_PLUGIN_CACHE_DIR=\"$plugin_cache\"
+export DBT_SEND_ANONYMOUS_USAGE_STATS=false
+export CLOUDSDK_CORE_DISABLE_PROMPTS=1
+export GOOGLE_EXTERNAL_ACCOUNT_ALLOW_EXECUTABLES=1
+export YNAB_GCP_PROVIDER=\"$GCP_PROVIDER\"
+export GOOGLE_APPLICATION_CREDENTIALS=\"$gcp_dir/analytics-agent.json\"
+export CLOUDSDK_AUTH_CREDENTIAL_FILE_OVERRIDE=\"$gcp_dir/analytics-agent.json\""
+}
+
+write_agent_guidance() {
+  write_block "$HOME/.config/amp/AGENTS.md" "orb toolchain" \
+    '\n*^# YNAB orb toolchain\n.*?(?=^# |\Z)' "
+# YNAB orb toolchain
+
+- \`python3\`/\`python\` in login shells is the Python $JOBS_PYTHON venv \`$jobs_venv\` with all job requirements; run unit tests with \`python3 -m unittest discover -s tests\` from each job or pipeline directory.
+- dbt lives in the separate Python $DBT_PYTHON venv \`$dbt_venv\` (pinned via dbt/constraints.txt). Run the offline parse with \`$dbt_venv/bin/python dbt/parse_local.py\`; \`dbt\` is on PATH.
+- OpenTofu $TOFU_VERSION is installed as \`tofu\`, with the pinned Google provider cached in \`$plugin_cache\`. Use \`tofu init -backend=false\` for offline validation and tests.
+- The gcloud CLI $GCLOUD_VERSION (\`gcloud\`, \`gsutil\`, \`bq\`) and Google client libraries authenticate keylessly through this orb's Amp identity (bootstrap pool \`amp-orbs\`). By default they act as the read-only \`analytics-agent\`. Run Terraform plans and applies and infrastructure checks as the deploy identity with \`.agents/gcp-as infra-deploy <command>\`. No other service account is reachable from an orb; never create or add service-account keys."
+}
+
+step "dbt environment (Python $DBT_PYTHON)" install_dbt
+step "jobs environment (Python $JOBS_PYTHON)" install_jobs
+step "OpenTofu $TOFU_VERSION" install_tofu
+step "gcloud CLI $GCLOUD_VERSION" install_gcloud
+step "Google provider cache" warm_provider_cache
+step "Google credential configs" write_gcp_credentials
+step "login shell environment" persist_environment
+step "agent guidance" write_agent_guidance

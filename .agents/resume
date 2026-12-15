@@ -1,0 +1,8 @@
+#!/usr/bin/env bash
+# Nothing to reconnect: the repository needs no services or orb credentials.
+# Fail fast if the toolchain installed by .agents/setup is missing.
+set -euo pipefail
+
+for tool in "$HOME/.venvs/ynab-dbt/bin/dbt" "$HOME/.venvs/ynab-jobs/bin/python" "$HOME/.local/bin/tofu" "$HOME/.local/bin/gcloud"; do
+  [[ -x "$tool" ]] || { echo "missing $tool; rerun .agents/setup" >&2; exit 1; }
+done

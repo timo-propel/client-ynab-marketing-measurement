@@ -1,0 +1,45 @@
+name: python tests
+
+on:
+  pull_request:
+    paths:
+      - "pipelines/**"
+      - "jobs/**"
+      - ".github/workflows/python-tests.yml"
+  push:
+    branches: [main]
+    paths:
+      - "pipelines/**"
+      - "jobs/**"
+      - ".github/workflows/python-tests.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  unittest:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.13"
+      - name: Install the jobs' pinned requirements
+        run: |
+          shopt -s nullglob
+          args=()
+          for file in jobs/*/requirements.txt; do args+=(-r "$file"); done
+          if (( ${#args[@]} )); then python -m pip install "${args[@]}"; fi
+      - name: Run each job and pipeline folder's tests
+        run: |
+          set -euo pipefail
+          status=0
+          for tests in jobs/*/tests pipelines/*/tests; do
+            [[ -d "$tests" ]] || continue
+            echo "::group::${tests%/tests}"
+            (cd "${tests%/tests}" && python -m unittest discover -s tests) || status=1
+            echo "::endgroup::"
+          done
+          exit "$status"

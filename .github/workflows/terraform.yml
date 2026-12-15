@@ -1,0 +1,32 @@
+name: terraform validate
+
+on:
+  pull_request:
+    paths: ["infrastructure/**", ".github/workflows/terraform.yml"]
+  push:
+    branches: [main]
+    paths: ["infrastructure/**", ".github/workflows/terraform.yml"]
+
+permissions:
+  contents: read
+
+jobs:
+  validate:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: opentofu/setup-opentofu@v1
+        with:
+          tofu_version: 1.13.10
+      - run: tofu fmt -check -recursive infrastructure
+      - name: Validate roots
+        run: |
+          for root in infrastructure/bootstrap infrastructure/main; do
+            tofu -chdir="$root" init -backend=false -input=false
+            tofu -chdir="$root" validate
+          done
+      - name: Module tests
+        run: |
+          tofu -chdir=infrastructure/modules/scheduled_job init -backend=false -input=false
+          tofu -chdir=infrastructure/modules/scheduled_job test

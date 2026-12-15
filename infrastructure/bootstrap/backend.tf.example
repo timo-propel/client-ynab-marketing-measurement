@@ -1,0 +1,9 @@
+# Copy this file to backend.tf only after the initial local-state bootstrap
+# apply has successfully created the state bucket. Then run the migration
+# command in docs/bootstrap.md. Do not run a second apply during migration.
+terraform {
+  backend "gcs" {
+    bucket = "propel-ynab-rt-terraform-state"
+    prefix = "bootstrap"
+  }
+}

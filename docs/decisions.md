@@ -1,0 +1,22 @@
+# YNAB decisions
+
+Proposed on 15 December 2026 from the Prosper and Propel Data setups. Decisions 2 and 10 are agreed by Timo Dechau with the dates given; the others count once he approves them. Change only when Timo decides otherwise.
+
+1. **YNAB's measurement setup is built on the Prosper pattern** in this repository, like Propel Data v2. Models are built from scratch; nothing is ported from Prosper or Propel Data.
+2. **Google Cloud in `us-east4` (Northern Virginia)** (Timo, 16 Dec 2026). YNAB's Snowflake runs in AWS `us-east-2` (Ohio, `CURRENT_REGION()` from JOB-002). The nearer `us-east5` has no Cloud Scheduler, so every resource stays in `us-east4`. Three projects in a "YNAB" folder, on the same billing account as Prosper:
+   - `propel-ynab-rt` runs jobs: schedules, Workflows, Cloud Run jobs, secrets, images, run history. It holds no data.
+   - `propel-ynab-restricted` holds raw data with real person or device IDs, exactly as received. Only loading and hashing jobs get in. No people, no dbt, no agents.
+   - `propel-ynab-analytics` holds everything dbt, analysts and agents work with. IDs appear there only hashed.
+3. **Data comes from YNAB's Snowflake.** One loader reads the tables listed in `docs/source-audit.md` (JOB-002). Tables with person-level or device-level IDs (YNAB user IDs, emails, device and advertising IDs) land in restricted; aggregated tables without person IDs, such as ad spend, may load straight into an analytics `landing_*` dataset.
+4. **Snowflake test access** (Timo, 15 Dec 2026, to confirm). Until a production service user exists (JOB-005), orbs and manual loader runs use Timo's test user and role, which can read all of YNAB's Snowflake. Its credentials live only as Amp project secrets and as a Secret Manager version in runtime. Agents read only what the source audit lists, never print or commit row values with person-level data, and no schedule runs on the test user.
+5. **Hashing** follows Prosper: SHA-256 over salt, ID type and ID, length-prefixed, no lookup table. The salt is one Secret Manager secret (`id-hash-salt`), created once by `infrastructure/scripts/create_salt.sh`, never in the repo, Terraform state or logs, and never rotated unless Timo decides.
+6. **Fields.** Every restricted source has an approved field list in the repo. Unlisted fields fail the load. IP addresses are always dropped. Names, phone numbers and raw emails never reach analytics.
+7. **Jobs** follow the Prosper pattern: Cloud Scheduler → Workflow → one Cloud Run job, no automatic retries, UTC schedules, images by digest, secrets by fixed version, one keyless service account per job, Workflow call logging off, run records in Firestore without data or error text. New schedules start paused and count as working only after one successful scheduled run.
+8. **Changes go through Terraform** in this repo; the agent applies its own changes in `infrastructure/main`. Limits are enforced by permissions: the deploy identity cannot read restricted data or secret values, data resources are protected against deletion, nothing is public, no service-account keys, resources only in the region of decision 2.
+9. **People.** Timo has full access to analytics. Nobody has standing access to restricted data.
+10. **One-time Snowflake sync from the YNAB legacy runner** (Timo, 15 Dec 2026, JOB-004). Snowflake accepts logins only from YNAB's tailnet, and no tailnet key exists for scheduled jobs yet. So the first load runs once on the local execution runner of the YNAB legacy Space. This is a written exception to decisions 2 and 9:
+   - The runner runs this repo's `snowflake-loader` code with its field lists and checks. It writes Parquet files only to one dedicated bucket in `propel-ynab-restricted`.
+   - It writes as a one-off service account that can only create objects in that bucket. It cannot read, list or delete them, and it has no BigQuery or other access. The account is removed after the sync, and the bucket refuses writes from then on.
+   - The scheduled `snowflake-loader` job reads the files into `raw_snowflake`. It applies the same checks and the same window replacement as a normal load. The runner never writes to BigQuery.
+   - Nothing stays on the runner after the sync: no export files, no credentials. The sync's date, tables and row counts are recorded in `pipelines/snowflake/README.md`.
+   - A repeat sync, or any other use of the runner path, needs Timo's approval again. Scheduled loads wait for the production path in JOB-005.

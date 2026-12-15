@@ -1,0 +1,16 @@
+**/.terraform/
+# Every root pins the provider version exactly in versions.tf.
+**/.terraform.lock.hcl
+**/*.tfplan
+**/*.tfstate
+**/*.tfstate.*
+**/__pycache__/
+**/*.py[cod]
+.env*
+
+# Created only after the one-time local bootstrap apply.
+infrastructure/bootstrap/backend.tf
+
+# Amp orb files
+.amp/portals/*
+.amp/in/

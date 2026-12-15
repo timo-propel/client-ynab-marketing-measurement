@@ -1,0 +1,36 @@
+name: dbt parse
+
+on:
+  pull_request:
+    paths:
+      - "dbt/**"
+      - ".github/workflows/dbt-parse.yml"
+  push:
+    branches: [main]
+    paths:
+      - "dbt/**"
+      - ".github/workflows/dbt-parse.yml"
+
+permissions:
+  contents: read
+
+jobs:
+  parse:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    defaults:
+      run:
+        working-directory: dbt
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: pip
+          cache-dependency-path: |
+            dbt/requirements.txt
+            dbt/constraints.txt
+      - name: Install pinned dbt dependencies
+        run: python -m pip install -r requirements.txt
+      - name: Parse project without credentials
+        run: python parse_local.py

@@ -1,0 +1,12 @@
+ynab:
+  target: dev
+  outputs:
+    dev:
+      type: bigquery
+      method: oauth
+      project: propel-ynab-analytics
+      dataset: staging
+      location: us-east4
+      threads: 4
+      job_execution_timeout_seconds: 300
+      job_retries: 0

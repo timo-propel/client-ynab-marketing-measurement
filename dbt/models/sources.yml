@@ -1,0 +1,5 @@
+version: 2
+
+# Landing datasets are added here with each source loader. Every identifier in
+# them is hashed by the id-hashing job before dbt reads it.
+sources: []

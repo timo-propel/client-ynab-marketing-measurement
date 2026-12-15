@@ -1,0 +1,15 @@
+#!/usr/bin/env bash
+# Run one command as a YNAB service account through the Amp orb identity:
+#   .agents/gcp-as infra-deploy tofu -chdir=infrastructure/main plan
+set -euo pipefail
+
+account=${1:?usage: gcp-as analytics-agent|infra-deploy command [args...]}
+shift
+config="$HOME/.config/ynab-gcp/$account.json"
+[[ -f "$config" ]] || { echo "unknown account $account; see $HOME/.config/ynab-gcp" >&2; exit 2; }
+export GOOGLE_APPLICATION_CREDENTIALS="$config" CLOUDSDK_AUTH_CREDENTIAL_FILE_OVERRIDE="$config"
+# The configs run .agents/gcp-identity; set what it needs here in case the login
+# shell block from .agents/setup is missing from the orb snapshot.
+export GOOGLE_EXTERNAL_ACCOUNT_ALLOW_EXECUTABLES=1
+export YNAB_GCP_PROVIDER="${YNAB_GCP_PROVIDER:-$(sed -n 's|.*"audience": "//iam.googleapis.com/\(.*\)",|\1|p' "$config")}"
+exec "$@"

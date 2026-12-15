@@ -1,0 +1,28 @@
+name: ynab
+version: 1.0.0
+config-version: 2
+
+profile: ynab
+
+model-paths: ["models"]
+macro-paths: ["macros"]
+test-paths: ["tests"]
+clean-targets: ["target", "dbt_packages"]
+
+models:
+  ynab:
+    staging:
+      +schema: staging
+      +materialized: view
+    activities:
+      +schema: core
+      +materialized: table
+    core:
+      +schema: core
+      +materialized: table
+    reporting:
+      +schema: reporting
+      +materialized: table
+    serving:
+      +schema: serving
+      +materialized: table
