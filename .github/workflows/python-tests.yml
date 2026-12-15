@@ -26,11 +26,11 @@ jobs:
       - uses: actions/setup-python@v5
         with:
           python-version: "3.13"
-      - name: Install the jobs' pinned requirements
+      - name: Install the jobs' and pipelines' pinned requirements
         run: |
           shopt -s nullglob
           args=()
-          for file in jobs/*/requirements.txt; do args+=(-r "$file"); done
+          for file in jobs/*/requirements.txt pipelines/*/requirements.txt; do args+=(-r "$file"); done
           if (( ${#args[@]} )); then python -m pip install "${args[@]}"; fi
       - name: Run each job and pipeline folder's tests
         run: |

@@ -1,0 +1,23 @@
+# Draft field list (JOB-002). Every column of the Snowflake table appears exactly once.
+version: 1
+sources:
+  - snowflake_table: ANALYTICS.ANALYTICS_MARKETING.FACT_REFERRALS
+    source: propel-ynab-restricted.raw_snowflake.fact_referrals
+    destination: propel-ynab-analytics.landing_snowflake.fact_referrals
+    approved_fields:
+      - name: referral_id
+        type: STRING
+      - name: recorded_at
+        type: TIMESTAMP
+      - name: status
+        type: STRING
+      - name: is_referee_deleted
+        type: BOOL
+      - name: is_deleted
+        type: BOOL
+    id_fields:
+      - name: referee_id
+        id_type: app_user_id
+      - name: referrer_id
+        id_type: app_user_id
+    dropped_fields: []

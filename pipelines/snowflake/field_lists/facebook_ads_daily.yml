@@ -1,0 +1,29 @@
+# Draft field list (JOB-002). Every column of the Snowflake table appears exactly once.
+version: 1
+sources:
+  - snowflake_table: PC_FIVETRAN_DB.FACEBOOK_ADS.FACEBOOK_ADS_DAILY
+    source: propel-ynab-restricted.raw_snowflake.facebook_ads_daily
+    destination: propel-ynab-analytics.landing_snowflake.facebook_ads_daily
+    approved_fields:
+      - name: campaign_id
+        type: STRING
+      - name: date
+        type: DATE
+      - name: _fivetran_id
+        type: STRING
+      - name: account_id
+        type: NUMERIC
+      - name: clicks
+        type: NUMERIC
+      - name: impressions
+        type: NUMERIC
+      - name: inline_link_clicks
+        type: NUMERIC
+      - name: spend
+        type: FLOAT64
+      - name: campaign_name
+        type: STRING
+      - name: _fivetran_synced
+        type: TIMESTAMP
+    id_fields: []
+    dropped_fields: []
