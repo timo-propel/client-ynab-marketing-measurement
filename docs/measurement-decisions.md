@@ -58,7 +58,7 @@ Included as activities (JOB-006), and outside the attribution spine unless a rul
 
 - Web and app sessions with event-level UTMs (`STG_AMPLITUDE_EVENTS`). These are the session-start touchpoints.
 - Referral redemptions (`FACT_REFERRALS`) and the self-reported source answer.
-- Early onboarding milestones: budget created and first transaction approved. These are the behaviours YNAB's proposed qualified-lead score would read. Their exact event names are fixed in JOB-006 from the top event types.
+- Early onboarding milestones: budget created and first transaction approved. These are the behaviours YNAB's proposed qualified-lead score would read. Their exact event names are listed below.
 
 What JOB-004 loads from `STG_AMPLITUDE_EVENTS` for these:
 
