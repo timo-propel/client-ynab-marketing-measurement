@@ -1,0 +1,8 @@
+.git
+.amp
+.agents
+infrastructure
+dbt
+docs
+**/__pycache__
+**/tests

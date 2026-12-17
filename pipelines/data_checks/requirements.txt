@@ -1,0 +1,2 @@
+PyYAML==6.0.2
+google-cloud-bigquery==3.47.2

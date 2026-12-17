@@ -1,0 +1,56 @@
+# How snowflake_loader.py reads each table in field_lists/ (one entry per field list).
+#
+# snapshot: the whole table is read and replaces the landing table. For entity
+#   tables whose rows change after creation (users, subscriptions, referrals).
+# window: rows whose date_column falls in [from, to) replace the same range.
+#   The default window is the last lookback_days completed UTC days; a backfill
+#   sets SNOWFLAKE_FROM and SNOWFLAKE_TO, bounded by max_days per run and never
+#   before history_from (which also drops YNAB's 1970 and 2255 outlier dates).
+# partition: day-partition the BigQuery tables on date_column (large tables only).
+# event_types: only these values of event_type are loaded. An empty list loads
+#   nothing until JOB-003 names the types; null would load every type.
+version: 1
+tables:
+  dim_users:
+    mode: snapshot
+    date_column: created_at
+  subscriptions:
+    mode: snapshot
+    date_column: created_at
+  fact_referrals:
+    mode: snapshot
+    date_column: recorded_at
+  amplitude_merge_ids:
+    mode: window
+    date_column: merge_server_time
+    lookback_days: 3
+    history_from: "2021-01-01"
+    max_days: 3000
+    partition: true
+  stg_amplitude_events:
+    mode: window
+    date_column: event_time
+    lookback_days: 3
+    history_from: "2020-01-01"
+    max_days: 31
+    partition: true
+    event_types: []
+  # Ad spend: Fivetran restates recent days, so the window is 30 days.
+  agg_daily_paid_ad_campaigns:
+    mode: window
+    date_column: date
+    lookback_days: 30
+    history_from: "2022-01-01"
+    max_days: 3000
+  google_ads_daily:
+    mode: window
+    date_column: date
+    lookback_days: 30
+    history_from: "2004-01-01"
+    max_days: 9000
+  facebook_ads_daily:
+    mode: window
+    date_column: date
+    lookback_days: 30
+    history_from: "2022-01-01"
+    max_days: 3000

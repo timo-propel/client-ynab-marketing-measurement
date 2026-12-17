@@ -22,7 +22,7 @@ locals {
       "secretmanager.googleapis.com",
       "workflows.googleapis.com",
     ])
-    restricted = toset(["bigquery.googleapis.com"])
+    restricted = toset(["bigquery.googleapis.com", "bigquerystorage.googleapis.com"])
     analytics  = toset(["bigquery.googleapis.com"])
   }
 
@@ -41,8 +41,8 @@ locals {
   # Source datasets (restricted raw_*, analytics landing_*) are added with each
   # loader. dbt writes staging, core and reporting; serving holds MCP exports.
   datasets = {
-    restricted = toset([])
-    analytics  = toset(["staging", "core", "reporting", "serving"])
+    restricted = toset(["raw_snowflake"])
+    analytics  = toset(["landing_snowflake", "staging", "core", "reporting", "serving"])
   }
 
   dataset_resources = {
@@ -63,19 +63,36 @@ locals {
       display_name = "YNAB dbt job"
       description  = "Builds analytics models from approved analytics datasets."
     }
+    snowflake-loader = {
+      account_id   = "snowflake-loader"
+      display_name = "YNAB Snowflake loader"
+      description  = "Loads YNAB's Snowflake tables into raw_snowflake and landing_snowflake."
+    }
   }
 
   # analytics-agent and id-hashing are created by bootstrap.
   analytics_agent = "serviceAccount:analytics-agent@${local.project_ids.runtime}.iam.gserviceaccount.com"
   id_hashing      = "serviceAccount:id-hashing@${local.project_ids.runtime}.iam.gserviceaccount.com"
 
+  snowflake_loader = google_service_account.jobs["snowflake-loader"].member
+
+  # The Snowflake loader writes raw_snowflake and the aggregate landing tables;
+  # id-hashing reads raw_snowflake and writes the hashed landing tables.
   dataset_access = {
     for key, item in local.dataset_resources : key => {
       dataOwner = item.project_key == "restricted" ? [] : ["user:timo@partnerwithpropel.com"]
-      dataEditor = item.project_key == "analytics" && contains(["staging", "core", "reporting", "serving"], item.dataset_id) ? [
-        google_service_account.jobs["dbt"].member,
-      ] : []
-      dataViewer = item.project_key == "analytics" ? [local.analytics_agent] : []
+      dataEditor = concat(
+        item.project_key == "analytics" && contains(["staging", "core", "reporting", "serving"], item.dataset_id) ? [
+          google_service_account.jobs["dbt"].member,
+        ] : [],
+        key == "restricted:raw_snowflake" ? [local.snowflake_loader] : [],
+        key == "analytics:landing_snowflake" ? [local.snowflake_loader, local.id_hashing] : [],
+      )
+      dataViewer = concat(
+        item.project_key == "analytics" ? [local.analytics_agent] : [],
+        key == "restricted:raw_snowflake" ? [local.id_hashing] : [],
+        item.project_key == "analytics" && startswith(item.dataset_id, "landing_") ? [google_service_account.jobs["dbt"].member] : [],
+      )
     }
   }
 
@@ -109,14 +126,22 @@ resource "google_service_account" "jobs" {
 
 resource "google_project_iam_member" "bigquery_job_users" {
   for_each = {
-    id-hashing      = { project = "restricted", member = local.id_hashing }
-    dbt             = { project = "analytics", member = google_service_account.jobs["dbt"].member }
-    analytics-agent = { project = "analytics", member = local.analytics_agent }
+    id-hashing       = { project = "restricted", member = local.id_hashing }
+    snowflake-loader = { project = "restricted", member = google_service_account.jobs["snowflake-loader"].member }
+    dbt              = { project = "analytics", member = google_service_account.jobs["dbt"].member }
+    analytics-agent  = { project = "analytics", member = local.analytics_agent }
   }
 
   project = local.project_ids[each.value.project]
   role    = "roles/bigquery.jobUser"
   member  = each.value.member
+}
+
+# id-hashing streams raw_snowflake through the BigQuery Storage Read API.
+resource "google_project_iam_member" "id_hashing_read_sessions" {
+  project = local.project_ids.restricted
+  role    = "roles/bigquery.readSessionUser"
+  member  = local.id_hashing
 }
 
 resource "google_project_iam_member" "analytics_admin" {

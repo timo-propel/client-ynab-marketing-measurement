@@ -1,0 +1,57 @@
+# Snowflake loader
+
+Status: built, with both routes to be created paused. The scheduled route can't reach Snowflake until JOB-005 sets up production access. The one-time sync from the YNAB legacy runner (decision 10) hasn't run yet.
+
+`snowflake_loader.py` loads the eight tables in [`field_lists/`](field_lists) from YNAB's Snowflake. Tables with person IDs land in `propel-ynab-restricted.raw_snowflake`, and `id_hashing.py` copies them to `propel-ynab-analytics.landing_snowflake` with every ID column salted and hashed (decision 5). The three ad spend tables have no person IDs, so the loader writes them straight to `landing_snowflake`.
+
+## How each table is read
+
+[`loads.yml`](loads.yml) sets each table's mode:
+
+| Table | Mode | Window | History from |
+| --- | --- | --- | --- |
+| `dim_users`, `subscriptions`, `fact_referrals` | snapshot: the whole table replaces the landing table | none | all |
+| `amplitude_merge_ids` | window on `merge_server_time` | last 3 days | 2021-01-01 |
+| `stg_amplitude_events` | window on `event_time`, at most 31 days per run | last 3 days | 2020-01-01 |
+| `agg_daily_paid_ad_campaigns`, `google_ads_daily`, `facebook_ads_daily` | window on `date` | last 30 days, because Fivetran restates recent days | 2022 (Google Ads 2004) |
+
+**Events load nothing yet.** `stg_amplitude_events` has `event_types: []` until JOB-003 names the event types to keep, so the 13.4 billion rows are never read in full. Once the list is set, backfill it month by month.
+
+History bounds also drop YNAB's 1970 and 2255 outlier dates. A manual backfill sets `SNOWFLAKE_TABLES` (comma-separated names), `SNOWFLAKE_FROM` (a date or `history`) and `SNOWFLAKE_TO` (exclusive); in Terraform that is `snowflake_loader_backfill`, which id-hashing takes too.
+
+## Checks before any write
+
+- The live Snowflake columns must match the field list exactly: an unlisted column fails with `UNKNOWN_SOURCE_FIELDS`, a missing or retyped one with `SOURCE_SCHEMA_INVALID`. Only listed columns are selected, so dropped columns are never read.
+- Every Arrow batch is cast to the field list's BigQuery types (`CAST_FAILED`). Snowflake `TIMESTAMP_NTZ` is read as UTC. Number IDs become plain digits, so Amplitude IDs from events (`NUMBER`) and merges (`TEXT`) hash alike.
+- An email-like or IP-address value in any approved text column fails the run (`EMAIL_LIKE_TEXT`, `IP_LIKE_TEXT`).
+- A row outside the window fails the run (`ROW_OUTSIDE_WINDOW`), since a rerun would otherwise double it.
+
+## Writes
+
+Batches go into a staging table as Parquet. The staged rows per day must equal what was read (`STAGED_COUNT_MISMATCH`). One transaction then deletes the window (or the whole table for snapshots) and inserts the staged rows, and the target's rows per day must again equal what was read (`TARGET_COUNT_MISMATCH`). Reruns replace; the stage is always deleted. The log line gives rows and days per table, and how many days differ from Snowflake's own `COUNT(*)` per day, which is the AC4 reconciliation. For a closed window it must be 0; a changing snapshot can move by a few rows between the count and the read.
+
+Credentials reach the job only as a mounted file from `snowflake-loader-credentials` by fixed version: JSON with `account`, `user`, `role`, `warehouse`, `private_key` (PEM) and `private_key_passphrase`. Logs carry only counts, windows and fixed failure codes.
+
+## One-time sync from the YNAB legacy runner
+
+Decision 10: the runner on YNAB's tailnet reads Snowflake with this code and writes Parquet parts and a manifest per table to `gs://propel-ynab-restricted-snowflake-sync/sync-<UTC time>/`, as `snowflake-sync-writer`, which can only create objects there. Parts go from memory to the bucket, so nothing lands on the runner's disk. Then the `snowflake-loader` job runs once with `snowflake_sync_prefix` set and loads the files with the same checks and writes. Window tables sync their full bounded history.
+
+The runner signs in to Google as Timo impersonating the sync account, because org policy blocks service account keys and the account isn't reachable from Amp orbs. `sync_from_runner.py` refuses any other Google identity (`NOT_IMPERSONATING_SYNC_ACCOUNT`). Snowflake login comes from the runner's dbt profile (`propel_readonly`); the key passphrase is asked for and never stored.
+
+Timo runs, in fish on the runner:
+
+```fish
+cd /home/tmo/roadtothebeach/propel/projects/client_ynab
+git clone --depth 1 https://github.com/timo-propel/client-ynab-marketing-measurement.git ynab-sync
+gcloud auth application-default login --impersonate-service-account=snowflake-sync-writer@propel-ynab-rt.iam.gserviceaccount.com
+ynab-vpn on; and curl -s https://ifconfig.me; and echo
+uv run --no-project --with-requirements ynab-sync/pipelines/snowflake/requirements.txt python ynab-sync/pipelines/snowflake/sync_from_runner.py
+ynab-vpn off
+gcloud auth application-default revoke; rm -rf ynab-sync; ls
+```
+
+Afterwards `snowflake_sync_open = false` removes the sync account, so the bucket refuses writes, and the files expire after 30 days.
+
+### Sync record
+
+Not run yet. Record here the date, the sync folder, the tables with their row counts, the loader's Workflow execution, and the listing that shows nothing was left on the runner.
