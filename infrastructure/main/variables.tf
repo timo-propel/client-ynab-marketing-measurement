@@ -12,7 +12,7 @@ variable "region" {
 variable "hello_image_digest" {
   description = "Immutable hello image reference reported by the GitHub build. Null until the first build."
   type        = string
-  default     = null
+  default     = "us-east4-docker.pkg.dev/propel-ynab-rt/ynab-jobs/hello@sha256:5944e7c0827b683bb805ed6a64bcc9206ac5e3f8372b31a3906246bc9fe460b3"
   nullable    = true
 
   validation {
