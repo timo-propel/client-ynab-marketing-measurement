@@ -1,0 +1,23 @@
+# Draft field list (JOB-002). Every column of the Snowflake table appears exactly once.
+version: 1
+sources:
+  - snowflake_table: ANALYTICS.ANALYTICS_MARKETING.AGG_DAILY_PAID_AD_CAMPAIGNS
+    source: propel-ynab-restricted.raw_snowflake.agg_daily_paid_ad_campaigns
+    destination: propel-ynab-analytics.landing_snowflake.agg_daily_paid_ad_campaigns
+    approved_fields:
+      - name: campaign_id
+        type: NUMERIC
+      - name: date
+        type: DATE
+      - name: campaign_name
+        type: STRING
+      - name: ad_platform
+        type: STRING
+      - name: spend_usd
+        type: FLOAT64
+      - name: clicks
+        type: NUMERIC
+      - name: ad_trial_conversions
+        type: FLOAT64
+    id_fields: []
+    dropped_fields: []

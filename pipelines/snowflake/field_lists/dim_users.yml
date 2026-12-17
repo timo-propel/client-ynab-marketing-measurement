@@ -1,0 +1,101 @@
+# Draft field list (JOB-002). Every column of the Snowflake table appears exactly once.
+version: 1
+sources:
+  - snowflake_table: ANALYTICS.ANALYTICS_CORE.DIM_USERS
+    source: propel-ynab-restricted.raw_snowflake.dim_users
+    destination: propel-ynab-analytics.landing_snowflake.dim_users
+    approved_fields:
+      - name: created_at
+        type: TIMESTAMP
+      - name: days_since_created_at
+        type: NUMERIC
+      - name: is_trial
+        type: BOOL
+      - name: has_ynab_access
+        type: BOOL
+      - name: is_subscribed
+        type: BOOL
+      - name: was_subscribed
+        type: BOOL
+      - name: signup_source
+        type: STRING
+      - name: initial_utm_source
+        type: STRING
+      - name: initial_utm_campaign
+        type: STRING
+      - name: initial_utm_medium
+        type: STRING
+      - name: self_reported_source
+        type: STRING
+      - name: marketing_attribution_source
+        type: STRING
+      - name: first_subscribed_at
+        type: TIMESTAMP
+      - name: days_since_first_subscribed_at
+        type: NUMERIC
+      - name: onboarding_status
+        type: STRING
+      - name: initial_budget_template
+        type: STRING
+      - name: family_role
+        type: STRING
+      - name: in_family_group
+        type: BOOL
+      - name: sent_family_invites
+        type: NUMERIC
+      - name: is_family_signup
+        type: BOOL
+      - name: redeemed_college_key
+        type: BOOL
+      - name: budgets
+        type: NUMERIC
+      - name: last_subscription_source
+        type: STRING
+      - name: plan
+        type: STRING
+      - name: is_auto_renew
+        type: BOOL
+      - name: billing_country
+        type: STRING
+      - name: email_confirmed_at
+        type: TIMESTAMP
+      - name: is_email_verified
+        type: BOOL
+      - name: last_region
+        type: STRING
+      - name: last_country
+        type: STRING
+      - name: last_activity_at
+        type: TIMESTAMP
+      - name: last_device_type
+        type: STRING
+      - name: last_platform
+        type: STRING
+      - name: last_language
+        type: STRING
+      - name: last_app_version
+        type: STRING
+    id_fields:
+      - name: user_id
+        id_type: app_user_id
+      - name: subscription_id
+        id_type: subscription_id
+      - name: kustomer_user_id
+        id_type: support_user_id
+      - name: family_id
+        id_type: family_id
+      - name: amplitude_id
+        id_type: amplitude_id
+      - name: last_device_id
+        id_type: device_id
+    dropped_fields:
+      - name: kustomer_conversations
+        reason: Not needed for marketing measurement
+      - name: last_total_transactions_to_approve
+        reason: Not needed for marketing measurement
+      - name: last_di_providers
+        reason: Not needed for marketing measurement
+      - name: last_city
+        reason: City-level location not needed; region and country are kept
+      - name: last_device_carrier
+        reason: Device fingerprint detail, not needed for measurement

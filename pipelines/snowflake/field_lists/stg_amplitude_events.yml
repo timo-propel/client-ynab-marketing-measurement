@@ -1,0 +1,133 @@
+# Draft field list (JOB-002). Every column of the Snowflake table appears exactly once.
+version: 1
+sources:
+  - snowflake_table: ANALYTICS.ANALYTICS_STAGING.STG_AMPLITUDE_EVENTS
+    source: propel-ynab-restricted.raw_snowflake.stg_amplitude_events
+    destination: propel-ynab-analytics.landing_snowflake.stg_amplitude_events
+    approved_fields:
+      - name: event_id
+        type: STRING
+      - name: build_source
+        type: STRING
+      - name: event_type
+        type: STRING
+      - name: event_time
+        type: TIMESTAMP
+      - name: event_date
+        type: TIMESTAMP
+      - name: amplitude_event_id
+        type: NUMERIC
+      - name: amplitude_event_type
+        type: STRING
+      - name: amplitude_app_id
+        type: NUMERIC
+      - name: is_toolkit_user
+        type: BOOL
+      - name: signup_source
+        type: STRING
+      - name: initial_utm_source_original
+        type: STRING
+      - name: initial_utm_source
+        type: STRING
+      - name: initial_utm_campaign
+        type: STRING
+      - name: initial_utm_medium_original
+        type: STRING
+      - name: initial_utm_medium
+        type: STRING
+      - name: college_program
+        type: BOOL
+      - name: event_utm_source
+        type: STRING
+      - name: event_utm_medium
+        type: STRING
+      - name: experiment_id
+        type: STRING
+      - name: variant_id
+        type: STRING
+      - name: event_feature_flag
+        type: STRING
+      - name: experiment_flag_key
+        type: STRING
+      - name: experiment_variant
+        type: STRING
+      - name: region
+        type: STRING
+      - name: designated_market_area
+        type: STRING
+      - name: country
+        type: STRING
+      - name: device_type
+        type: STRING
+      - name: device_family
+        type: STRING
+      - name: os_name
+        type: STRING
+      - name: platform
+        type: STRING
+      - name: language
+        type: STRING
+      - name: version_name
+        type: STRING
+      - name: library
+        type: STRING
+      - name: session_id
+        type: NUMERIC
+      - name: start_version
+        type: STRING
+      - name: client_event_time
+        type: TIMESTAMP
+      - name: client_upload_time
+        type: TIMESTAMP
+      - name: server_received_time
+        type: TIMESTAMP
+      - name: server_upload_time
+        type: TIMESTAMP
+      - name: processed_time
+        type: TIMESTAMP
+      - name: user_creation_time
+        type: TIMESTAMP
+      - name: paying
+        type: STRING
+      - name: sample_rate
+        type: NUMERIC
+      - name: followed_an_identify
+        type: BOOL
+      - name: is_attribution_event
+        type: BOOL
+    id_fields:
+      - name: user_id
+        id_type: app_user_id
+      - name: amplitude_id
+        id_type: amplitude_id
+      - name: device_id
+        id_type: device_id
+    dropped_fields:
+      - name: amplitude_attribution_ids
+        reason: Nested JSON; needs its own per-path contract before any of it leaves restricted
+      - name: user_properties
+        reason: Nested JSON; needs its own per-path contract before any of it leaves restricted
+      - name: event_properties
+        reason: Nested JSON; needs its own per-path contract before any of it leaves restricted
+      - name: group_properties
+        reason: Nested JSON; needs its own per-path contract before any of it leaves restricted
+      - name: groups
+        reason: Nested JSON; needs its own per-path contract before any of it leaves restricted
+      - name: amplitude_data
+        reason: Nested JSON; needs its own per-path contract before any of it leaves restricted
+      - name: ios_alternative_app_icon
+        reason: Not needed for marketing measurement
+      - name: web_theme
+        reason: Not needed for marketing measurement
+      - name: city
+        reason: City-level location not needed; region and country are kept
+      - name: device_carrier
+        reason: Device fingerprint detail, not needed for measurement
+      - name: device_brand
+        reason: Device fingerprint detail, not needed for measurement
+      - name: device_manufacturer
+        reason: Device fingerprint detail, not needed for measurement
+      - name: device_model
+        reason: Device fingerprint detail, not needed for measurement
+      - name: os_version
+        reason: Device fingerprint detail, not needed for measurement

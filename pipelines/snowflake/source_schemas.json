@@ -1,0 +1,750 @@
+{
+ "ANALYTICS.ANALYTICS_CORE.DIM_USERS": [
+  {
+   "name": "USER_ID",
+   "type": "TEXT"
+  },
+  {
+   "name": "CREATED_AT",
+   "type": "TIMESTAMP_NTZ"
+  },
+  {
+   "name": "DAYS_SINCE_CREATED_AT",
+   "type": "NUMBER"
+  },
+  {
+   "name": "IS_TRIAL",
+   "type": "BOOLEAN"
+  },
+  {
+   "name": "HAS_YNAB_ACCESS",
+   "type": "BOOLEAN"
+  },
+  {
+   "name": "IS_SUBSCRIBED",
+   "type": "BOOLEAN"
+  },
+  {
+   "name": "SUBSCRIPTION_ID",
+   "type": "TEXT"
+  },
+  {
+   "name": "WAS_SUBSCRIBED",
+   "type": "BOOLEAN"
+  },
+  {
+   "name": "SIGNUP_SOURCE",
+   "type": "TEXT"
+  },
+  {
+   "name": "INITIAL_UTM_SOURCE",
+   "type": "TEXT"
+  },
+  {
+   "name": "INITIAL_UTM_CAMPAIGN",
+   "type": "TEXT"
+  },
+  {
+   "name": "INITIAL_UTM_MEDIUM",
+   "type": "TEXT"
+  },
+  {
+   "name": "SELF_REPORTED_SOURCE",
+   "type": "TEXT"
+  },
+  {
+   "name": "MARKETING_ATTRIBUTION_SOURCE",
+   "type": "TEXT"
+  },
+  {
+   "name": "FIRST_SUBSCRIBED_AT",
+   "type": "TIMESTAMP_NTZ"
+  },
+  {
+   "name": "DAYS_SINCE_FIRST_SUBSCRIBED_AT",
+   "type": "NUMBER"
+  },
+  {
+   "name": "ONBOARDING_STATUS",
+   "type": "TEXT"
+  },
+  {
+   "name": "KUSTOMER_USER_ID",
+   "type": "TEXT"
+  },
+  {
+   "name": "KUSTOMER_CONVERSATIONS",
+   "type": "NUMBER"
+  },
+  {
+   "name": "INITIAL_BUDGET_TEMPLATE",
+   "type": "TEXT"
+  },
+  {
+   "name": "FAMILY_ROLE",
+   "type": "TEXT"
+  },
+  {
+   "name": "FAMILY_ID",
+   "type": "TEXT"
+  },
+  {
+   "name": "IN_FAMILY_GROUP",
+   "type": "BOOLEAN"
+  },
+  {
+   "name": "SENT_FAMILY_INVITES",
+   "type": "NUMBER"
+  },
+  {
+   "name": "IS_FAMILY_SIGNUP",
+   "type": "BOOLEAN"
+  },
+  {
+   "name": "REDEEMED_COLLEGE_KEY",
+   "type": "BOOLEAN"
+  },
+  {
+   "name": "AMPLITUDE_ID",
+   "type": "NUMBER"
+  },
+  {
+   "name": "BUDGETS",
+   "type": "NUMBER"
+  },
+  {
+   "name": "LAST_TOTAL_TRANSACTIONS_TO_APPROVE",
+   "type": "NUMBER"
+  },
+  {
+   "name": "LAST_DI_PROVIDERS",
+   "type": "TEXT"
+  },
+  {
+   "name": "LAST_SUBSCRIPTION_SOURCE",
+   "type": "TEXT"
+  },
+  {
+   "name": "PLAN",
+   "type": "TEXT"
+  },
+  {
+   "name": "IS_AUTO_RENEW",
+   "type": "BOOLEAN"
+  },
+  {
+   "name": "BILLING_COUNTRY",
+   "type": "TEXT"
+  },
+  {
+   "name": "EMAIL_CONFIRMED_AT",
+   "type": "TIMESTAMP_NTZ"
+  },
+  {
+   "name": "IS_EMAIL_VERIFIED",
+   "type": "BOOLEAN"
+  },
+  {
+   "name": "LAST_CITY",
+   "type": "TEXT"
+  },
+  {
+   "name": "LAST_REGION",
+   "type": "TEXT"
+  },
+  {
+   "name": "LAST_COUNTRY",
+   "type": "TEXT"
+  },
+  {
+   "name": "LAST_ACTIVITY_AT",
+   "type": "TIMESTAMP_NTZ"
+  },
+  {
+   "name": "LAST_DEVICE_TYPE",
+   "type": "TEXT"
+  },
+  {
+   "name": "LAST_DEVICE_CARRIER",
+   "type": "TEXT"
+  },
+  {
+   "name": "LAST_DEVICE_ID",
+   "type": "TEXT"
+  },
+  {
+   "name": "LAST_PLATFORM",
+   "type": "TEXT"
+  },
+  {
+   "name": "LAST_LANGUAGE",
+   "type": "TEXT"
+  },
+  {
+   "name": "LAST_APP_VERSION",
+   "type": "TEXT"
+  }
+ ],
+ "ARTIE.PUBLIC.SUBSCRIPTIONS": [
+  {
+   "name": "ID",
+   "type": "TEXT"
+  },
+  {
+   "name": "USER_ID",
+   "type": "TEXT"
+  },
+  {
+   "name": "PLAN_CODE",
+   "type": "TEXT"
+  },
+  {
+   "name": "STATUS",
+   "type": "NUMBER"
+  },
+  {
+   "name": "UNIT_AMOUNT_IN_CENTS",
+   "type": "NUMBER"
+  },
+  {
+   "name": "CURRENCY",
+   "type": "TEXT"
+  },
+  {
+   "name": "ACTIVATED_AT",
+   "type": "TIMESTAMP_NTZ"
+  },
+  {
+   "name": "CANCELED_AT",
+   "type": "TIMESTAMP_NTZ"
+  },
+  {
+   "name": "EXPIRES_AT",
+   "type": "TIMESTAMP_NTZ"
+  },
+  {
+   "name": "CURRENT_PERIOD_STARTED_AT",
+   "type": "TIMESTAMP_NTZ"
+  },
+  {
+   "name": "CURRENT_PERIOD_ENDS_AT",
+   "type": "TIMESTAMP_NTZ"
+  },
+  {
+   "name": "CREATED_AT",
+   "type": "TIMESTAMP_NTZ"
+  },
+  {
+   "name": "UPDATED_AT",
+   "type": "TIMESTAMP_NTZ"
+  },
+  {
+   "name": "PENDING_PLAN_CODE",
+   "type": "TEXT"
+  },
+  {
+   "name": "PENDING_UNIT_AMOUNT_IN_CENTS",
+   "type": "NUMBER"
+  },
+  {
+   "name": "PENDING_CURRENCY",
+   "type": "TEXT"
+  },
+  {
+   "name": "NAME_ON_CARD",
+   "type": "TEXT"
+  },
+  {
+   "name": "CARD_NUMBER_LAST_FOUR",
+   "type": "TEXT"
+  },
+  {
+   "name": "CARD_EXPIRATION_MONTH",
+   "type": "NUMBER"
+  },
+  {
+   "name": "CARD_EXPIRATION_YEAR",
+   "type": "NUMBER"
+  },
+  {
+   "name": "COUPON_QUALIFICATION_ID",
+   "type": "NUMBER"
+  },
+  {
+   "name": "SOURCE",
+   "type": "TEXT"
+  },
+  {
+   "name": "RECEIPT",
+   "type": "TEXT"
+  },
+  {
+   "name": "SOURCE_DEVICE_DESCRIPTION",
+   "type": "TEXT"
+  },
+  {
+   "name": "SOURCE_SHORT_DEVICE_ID",
+   "type": "NUMBER"
+  },
+  {
+   "name": "APPLE_TRANSACTION_ID",
+   "type": "TEXT"
+  },
+  {
+   "name": "COLLECTION_METHOD",
+   "type": "TEXT"
+  },
+  {
+   "name": "TYPE",
+   "type": "TEXT"
+  },
+  {
+   "name": "COUNTRY",
+   "type": "TEXT"
+  },
+  {
+   "name": "ZIP",
+   "type": "TEXT"
+  },
+  {
+   "name": "GOOGLE_PURCHASE_TOKEN",
+   "type": "TEXT"
+  },
+  {
+   "name": "__ARTIE_DB_UPDATED_AT",
+   "type": "TIMESTAMP_TZ"
+  },
+  {
+   "name": "__ARTIE_DELETE",
+   "type": "BOOLEAN"
+  },
+  {
+   "name": "__ARTIE_UPDATED_AT",
+   "type": "TIMESTAMP_TZ"
+  }
+ ],
+ "ANALYTICS.ANALYTICS_STAGING.STG_AMPLITUDE_EVENTS": [
+  {
+   "name": "EVENT_ID",
+   "type": "TEXT"
+  },
+  {
+   "name": "BUILD_SOURCE",
+   "type": "TEXT"
+  },
+  {
+   "name": "EVENT_TYPE",
+   "type": "TEXT"
+  },
+  {
+   "name": "EVENT_TIME",
+   "type": "TIMESTAMP_NTZ"
+  },
+  {
+   "name": "EVENT_DATE",
+   "type": "TIMESTAMP_NTZ"
+  },
+  {
+   "name": "USER_ID",
+   "type": "TEXT"
+  },
+  {
+   "name": "AMPLITUDE_ID",
+   "type": "NUMBER"
+  },
+  {
+   "name": "AMPLITUDE_EVENT_ID",
+   "type": "NUMBER"
+  },
+  {
+   "name": "AMPLITUDE_EVENT_TYPE",
+   "type": "TEXT"
+  },
+  {
+   "name": "AMPLITUDE_APP_ID",
+   "type": "NUMBER"
+  },
+  {
+   "name": "AMPLITUDE_ATTRIBUTION_IDS",
+   "type": "ARRAY"
+  },
+  {
+   "name": "USER_PROPERTIES",
+   "type": "VARIANT"
+  },
+  {
+   "name": "EVENT_PROPERTIES",
+   "type": "VARIANT"
+  },
+  {
+   "name": "GROUP_PROPERTIES",
+   "type": "VARIANT"
+  },
+  {
+   "name": "GROUPS",
+   "type": "VARIANT"
+  },
+  {
+   "name": "AMPLITUDE_DATA",
+   "type": "VARIANT"
+  },
+  {
+   "name": "IS_TOOLKIT_USER",
+   "type": "BOOLEAN"
+  },
+  {
+   "name": "IOS_ALTERNATIVE_APP_ICON",
+   "type": "TEXT"
+  },
+  {
+   "name": "WEB_THEME",
+   "type": "TEXT"
+  },
+  {
+   "name": "SIGNUP_SOURCE",
+   "type": "TEXT"
+  },
+  {
+   "name": "INITIAL_UTM_SOURCE_ORIGINAL",
+   "type": "TEXT"
+  },
+  {
+   "name": "INITIAL_UTM_SOURCE",
+   "type": "TEXT"
+  },
+  {
+   "name": "INITIAL_UTM_CAMPAIGN",
+   "type": "TEXT"
+  },
+  {
+   "name": "INITIAL_UTM_MEDIUM_ORIGINAL",
+   "type": "TEXT"
+  },
+  {
+   "name": "INITIAL_UTM_MEDIUM",
+   "type": "TEXT"
+  },
+  {
+   "name": "COLLEGE_PROGRAM",
+   "type": "BOOLEAN"
+  },
+  {
+   "name": "EVENT_UTM_SOURCE",
+   "type": "TEXT"
+  },
+  {
+   "name": "EVENT_UTM_MEDIUM",
+   "type": "TEXT"
+  },
+  {
+   "name": "EXPERIMENT_ID",
+   "type": "TEXT"
+  },
+  {
+   "name": "VARIANT_ID",
+   "type": "TEXT"
+  },
+  {
+   "name": "EVENT_FEATURE_FLAG",
+   "type": "TEXT"
+  },
+  {
+   "name": "EXPERIMENT_FLAG_KEY",
+   "type": "TEXT"
+  },
+  {
+   "name": "EXPERIMENT_VARIANT",
+   "type": "TEXT"
+  },
+  {
+   "name": "CITY",
+   "type": "TEXT"
+  },
+  {
+   "name": "REGION",
+   "type": "TEXT"
+  },
+  {
+   "name": "DESIGNATED_MARKET_AREA",
+   "type": "TEXT"
+  },
+  {
+   "name": "COUNTRY",
+   "type": "TEXT"
+  },
+  {
+   "name": "DEVICE_TYPE",
+   "type": "TEXT"
+  },
+  {
+   "name": "DEVICE_ID",
+   "type": "TEXT"
+  },
+  {
+   "name": "DEVICE_CARRIER",
+   "type": "TEXT"
+  },
+  {
+   "name": "DEVICE_BRAND",
+   "type": "TEXT"
+  },
+  {
+   "name": "DEVICE_FAMILY",
+   "type": "TEXT"
+  },
+  {
+   "name": "DEVICE_MANUFACTURER",
+   "type": "TEXT"
+  },
+  {
+   "name": "DEVICE_MODEL",
+   "type": "TEXT"
+  },
+  {
+   "name": "OS_NAME",
+   "type": "TEXT"
+  },
+  {
+   "name": "OS_VERSION",
+   "type": "TEXT"
+  },
+  {
+   "name": "PLATFORM",
+   "type": "TEXT"
+  },
+  {
+   "name": "LANGUAGE",
+   "type": "TEXT"
+  },
+  {
+   "name": "VERSION_NAME",
+   "type": "TEXT"
+  },
+  {
+   "name": "LIBRARY",
+   "type": "TEXT"
+  },
+  {
+   "name": "SESSION_ID",
+   "type": "NUMBER"
+  },
+  {
+   "name": "START_VERSION",
+   "type": "TEXT"
+  },
+  {
+   "name": "CLIENT_EVENT_TIME",
+   "type": "TIMESTAMP_NTZ"
+  },
+  {
+   "name": "CLIENT_UPLOAD_TIME",
+   "type": "TIMESTAMP_NTZ"
+  },
+  {
+   "name": "SERVER_RECEIVED_TIME",
+   "type": "TIMESTAMP_NTZ"
+  },
+  {
+   "name": "SERVER_UPLOAD_TIME",
+   "type": "TIMESTAMP_NTZ"
+  },
+  {
+   "name": "PROCESSED_TIME",
+   "type": "TIMESTAMP_NTZ"
+  },
+  {
+   "name": "USER_CREATION_TIME",
+   "type": "TIMESTAMP_NTZ"
+  },
+  {
+   "name": "PAYING",
+   "type": "TEXT"
+  },
+  {
+   "name": "SAMPLE_RATE",
+   "type": "NUMBER"
+  },
+  {
+   "name": "FOLLOWED_AN_IDENTIFY",
+   "type": "BOOLEAN"
+  },
+  {
+   "name": "IS_ATTRIBUTION_EVENT",
+   "type": "BOOLEAN"
+  }
+ ],
+ "AMPLITUDE_DB.AMPLITUDE.MERGE_IDS_211694": [
+  {
+   "name": "AMPLITUDE_ID",
+   "type": "TEXT"
+  },
+  {
+   "name": "MERGED_AMPLITUDE_ID",
+   "type": "TEXT"
+  },
+  {
+   "name": "MERGE_EVENT_TIME",
+   "type": "TIMESTAMP_NTZ"
+  },
+  {
+   "name": "MERGE_SERVER_TIME",
+   "type": "TIMESTAMP_NTZ"
+  }
+ ],
+ "ANALYTICS.ANALYTICS_MARKETING.FACT_REFERRALS": [
+  {
+   "name": "REFERRAL_ID",
+   "type": "TEXT"
+  },
+  {
+   "name": "RECORDED_AT",
+   "type": "TIMESTAMP_NTZ"
+  },
+  {
+   "name": "REFEREE_ID",
+   "type": "TEXT"
+  },
+  {
+   "name": "REFERRER_ID",
+   "type": "TEXT"
+  },
+  {
+   "name": "STATUS",
+   "type": "TEXT"
+  },
+  {
+   "name": "IS_REFEREE_DELETED",
+   "type": "BOOLEAN"
+  },
+  {
+   "name": "IS_DELETED",
+   "type": "BOOLEAN"
+  }
+ ],
+ "ANALYTICS.ANALYTICS_MARKETING.AGG_DAILY_PAID_AD_CAMPAIGNS": [
+  {
+   "name": "CAMPAIGN_ID",
+   "type": "NUMBER"
+  },
+  {
+   "name": "DATE",
+   "type": "DATE"
+  },
+  {
+   "name": "CAMPAIGN_NAME",
+   "type": "TEXT"
+  },
+  {
+   "name": "AD_PLATFORM",
+   "type": "TEXT"
+  },
+  {
+   "name": "SPEND_USD",
+   "type": "FLOAT"
+  },
+  {
+   "name": "CLICKS",
+   "type": "NUMBER"
+  },
+  {
+   "name": "AD_TRIAL_CONVERSIONS",
+   "type": "FLOAT"
+  }
+ ],
+ "PC_FIVETRAN_DB.GOOGLE_AD.GOOGLE_ADS_DAILY": [
+  {
+   "name": "CUSTOMER_ID",
+   "type": "NUMBER"
+  },
+  {
+   "name": "DATE",
+   "type": "DATE"
+  },
+  {
+   "name": "_FIVETRAN_ID",
+   "type": "TEXT"
+  },
+  {
+   "name": "NAME",
+   "type": "TEXT"
+  },
+  {
+   "name": "CONVERSIONS",
+   "type": "FLOAT"
+  },
+  {
+   "name": "CLICKS",
+   "type": "NUMBER"
+  },
+  {
+   "name": "AVERAGE_COST",
+   "type": "FLOAT"
+  },
+  {
+   "name": "ID",
+   "type": "NUMBER"
+  },
+  {
+   "name": "IMPRESSIONS",
+   "type": "NUMBER"
+  },
+  {
+   "name": "ALL_CONVERSIONS",
+   "type": "FLOAT"
+  },
+  {
+   "name": "COST_MICROS",
+   "type": "NUMBER"
+  },
+  {
+   "name": "WEEK",
+   "type": "DATE"
+  },
+  {
+   "name": "_FIVETRAN_SYNCED",
+   "type": "TIMESTAMP_TZ"
+  }
+ ],
+ "PC_FIVETRAN_DB.FACEBOOK_ADS.FACEBOOK_ADS_DAILY": [
+  {
+   "name": "CAMPAIGN_ID",
+   "type": "TEXT"
+  },
+  {
+   "name": "DATE",
+   "type": "DATE"
+  },
+  {
+   "name": "_FIVETRAN_ID",
+   "type": "TEXT"
+  },
+  {
+   "name": "ACCOUNT_ID",
+   "type": "NUMBER"
+  },
+  {
+   "name": "CLICKS",
+   "type": "NUMBER"
+  },
+  {
+   "name": "IMPRESSIONS",
+   "type": "NUMBER"
+  },
+  {
+   "name": "INLINE_LINK_CLICKS",
+   "type": "NUMBER"
+  },
+  {
+   "name": "SPEND",
+   "type": "FLOAT"
+  },
+  {
+   "name": "CAMPAIGN_NAME",
+   "type": "TEXT"
+  },
+  {
+   "name": "_FIVETRAN_SYNCED",
+   "type": "TIMESTAMP_TZ"
+  }
+ ]
+}

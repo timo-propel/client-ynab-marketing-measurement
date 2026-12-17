@@ -1,0 +1,35 @@
+# Draft field list (JOB-002). Every column of the Snowflake table appears exactly once.
+version: 1
+sources:
+  - snowflake_table: PC_FIVETRAN_DB.GOOGLE_AD.GOOGLE_ADS_DAILY
+    source: propel-ynab-restricted.raw_snowflake.google_ads_daily
+    destination: propel-ynab-analytics.landing_snowflake.google_ads_daily
+    approved_fields:
+      - name: customer_id
+        type: NUMERIC
+      - name: date
+        type: DATE
+      - name: _fivetran_id
+        type: STRING
+      - name: name
+        type: STRING
+      - name: conversions
+        type: FLOAT64
+      - name: clicks
+        type: NUMERIC
+      - name: average_cost
+        type: FLOAT64
+      - name: id
+        type: NUMERIC
+      - name: impressions
+        type: NUMERIC
+      - name: all_conversions
+        type: FLOAT64
+      - name: cost_micros
+        type: NUMERIC
+      - name: week
+        type: DATE
+      - name: _fivetran_synced
+        type: TIMESTAMP
+    id_fields: []
+    dropped_fields: []

@@ -1,0 +1,17 @@
+# Draft field list (JOB-002). Every column of the Snowflake table appears exactly once.
+version: 1
+sources:
+  - snowflake_table: AMPLITUDE_DB.AMPLITUDE.MERGE_IDS_211694
+    source: propel-ynab-restricted.raw_snowflake.amplitude_merge_ids
+    destination: propel-ynab-analytics.landing_snowflake.amplitude_merge_ids
+    approved_fields:
+      - name: merge_event_time
+        type: TIMESTAMP
+      - name: merge_server_time
+        type: TIMESTAMP
+    id_fields:
+      - name: amplitude_id
+        id_type: amplitude_id
+      - name: merged_amplitude_id
+        id_type: amplitude_id
+    dropped_fields: []
