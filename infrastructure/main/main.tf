@@ -80,7 +80,7 @@ locals {
   # id-hashing reads raw_snowflake and writes the hashed landing tables.
   dataset_access = {
     for key, item in local.dataset_resources : key => {
-      dataOwner = item.project_key == "restricted" ? [] : ["user:timo@partnerwithpropel.com"]
+      dataOwner = [item.project_key == "restricted" ? google_service_account.restricted_dataset_owner.member : "user:timo@partnerwithpropel.com"]
       dataEditor = concat(
         item.project_key == "analytics" && contains(["staging", "core", "reporting", "serving"], item.dataset_id) ? [
           google_service_account.jobs["dbt"].member,
@@ -122,6 +122,16 @@ resource "google_service_account" "jobs" {
   account_id   = each.value.account_id
   display_name = each.value.display_name
   description  = each.value.description
+}
+
+# BigQuery needs a direct owner on every dataset policy. Nobody has standing
+# access to restricted data (decision 9), so restricted datasets are owned by
+# this account, which has no keys and that no person or job can act as.
+resource "google_service_account" "restricted_dataset_owner" {
+  project      = local.project_ids.runtime
+  account_id   = "restricted-dataset-owner"
+  display_name = "YNAB restricted dataset owner"
+  description  = "Provides the direct owner BigQuery requires on restricted dataset policies."
 }
 
 resource "google_project_iam_member" "bigquery_job_users" {
