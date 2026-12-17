@@ -17,7 +17,7 @@ bin_dir="$HOME/.local/bin"
 plugin_cache="$HOME/.terraform.d/plugin-cache"
 gcp_dir="$HOME/.config/ynab-gcp"
 # Output amp_workload_identity_provider of infrastructure/bootstrap.
-GCP_PROVIDER=""
+GCP_PROVIDER="projects/338879952709/locations/global/workloadIdentityPools/amp-orbs/providers/ampcode"
 
 step() {
   local name=$1 start=$SECONDS
