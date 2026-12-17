@@ -60,6 +60,12 @@ Included as activities (JOB-006), and outside the attribution spine unless a rul
 - Referral redemptions (`FACT_REFERRALS`) and the self-reported source answer.
 - Early onboarding milestones: budget created and first transaction approved. These are the behaviours YNAB's proposed qualified-lead score would read. Their exact event names are fixed in JOB-006 from the top event types.
 
+What JOB-004 loads from `STG_AMPLITUDE_EVENTS` for these:
+
+- **Event types:** the session start, every event type that carries an event-level UTM, and the two onboarding milestones. The exact `event_type` names come from the same counts-only run as the Apple gap (names and counts only), and are listed here once Timo approves D2.
+- **History from 1 Jan 2025.** The longest lookback is 72 days (D6), and the Apple gap counts start in January 2025.
+- **No advertising IDs and no nested properties in v1.** YNAB has no attribution partner and captures no click IDs. The in-app browser rule (D8) would need the user agent from a nested property, so it waits until that rule is approved.
+
 Excluded, and why:
 
 - **Email opens and clicks (Braze).** No Braze events have arrived since 2 May 2025. Email-tagged web sessions still count through their UTMs. Email events come back only if YNAB names a current source.
