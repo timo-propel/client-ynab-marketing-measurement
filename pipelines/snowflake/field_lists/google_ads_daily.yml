@@ -1,8 +1,8 @@
 # Draft field list (JOB-002). Every column of the Snowflake table appears exactly once.
+# No person IDs, so it loads straight into analytics (no restricted source).
 version: 1
 sources:
   - snowflake_table: PC_FIVETRAN_DB.GOOGLE_AD.GOOGLE_ADS_DAILY
-    source: propel-ynab-restricted.raw_snowflake.google_ads_daily
     destination: propel-ynab-analytics.landing_snowflake.google_ads_daily
     approved_fields:
       - name: customer_id

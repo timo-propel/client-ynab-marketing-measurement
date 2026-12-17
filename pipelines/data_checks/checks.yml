@@ -1,0 +1,95 @@
+# Data check thresholds, one entry per monitored table (data-checks skill).
+# Every table lists all four checks: applicable with ranges, not-applicable,
+# or unconfigured. An applicable check passes inside `expected`, warns outside
+# it but inside `fail_outside` (when given), and fails beyond that.
+#
+# Snowflake tables (JOB-004). Row volume is the whole table's row count,
+# minimum-only at about 90% of Snowflake's COUNT(*) on 15 Dec 2026
+# (docs/source-audit.md); revisit after four weeks of loads. Freshness follows a
+# daily load. The ad spend tables stopped on purpose until paid ads restart in
+# January 2027, and a window with no new rows can leave a table unmodified, so
+# their freshness may fail until then; that is the signal JOB-010 watches.
+# The events table loads nothing until JOB-003 names the event types, so its
+# volume is unconfigured.
+version: 1
+workloads:
+  snowflake-loader: {project: propel-ynab-rt, region: us-east4, kind: workflows, name: snowflake-loader-workflow}
+  id-hashing: {project: propel-ynab-rt, region: us-east4, kind: workflows, name: id-hashing-workflow}
+
+tables:
+  - table: propel-ynab-restricted.raw_snowflake.dim_users
+    workload: snowflake-loader
+    checks: &dim_users
+      freshness: &daily {basis: source-age, expected: {min: 0, max: 26}, fail_outside: {min: 0, max: 50}}
+      rowVolume: {expected: {min: 8300000, max: null}}
+      conversions: not-applicable
+      channelMix: not-applicable
+  - table: propel-ynab-analytics.landing_snowflake.dim_users
+    workload: id-hashing
+    checks: *dim_users
+
+  - table: propel-ynab-restricted.raw_snowflake.subscriptions
+    workload: snowflake-loader
+    checks: &subscriptions
+      freshness: *daily
+      rowVolume: {expected: {min: 2490000, max: null}}
+      conversions: not-applicable
+      channelMix: not-applicable
+  - table: propel-ynab-analytics.landing_snowflake.subscriptions
+    workload: id-hashing
+    checks: *subscriptions
+
+  - table: propel-ynab-restricted.raw_snowflake.fact_referrals
+    workload: snowflake-loader
+    checks: &fact_referrals
+      freshness: *daily
+      rowVolume: {expected: {min: 175000, max: null}}
+      conversions: not-applicable
+      channelMix: not-applicable
+  - table: propel-ynab-analytics.landing_snowflake.fact_referrals
+    workload: id-hashing
+    checks: *fact_referrals
+
+  - table: propel-ynab-restricted.raw_snowflake.amplitude_merge_ids
+    workload: snowflake-loader
+    checks: &amplitude_merge_ids
+      freshness: *daily
+      rowVolume: {expected: {min: 16500000, max: null}}
+      conversions: not-applicable
+      channelMix: not-applicable
+  - table: propel-ynab-analytics.landing_snowflake.amplitude_merge_ids
+    workload: id-hashing
+    checks: *amplitude_merge_ids
+
+  - table: propel-ynab-restricted.raw_snowflake.stg_amplitude_events
+    workload: snowflake-loader
+    checks: &stg_amplitude_events
+      freshness: *daily
+      rowVolume: unconfigured
+      conversions: not-applicable
+      channelMix: not-applicable
+  - table: propel-ynab-analytics.landing_snowflake.stg_amplitude_events
+    workload: id-hashing
+    checks: *stg_amplitude_events
+
+  - table: propel-ynab-analytics.landing_snowflake.agg_daily_paid_ad_campaigns
+    workload: snowflake-loader
+    checks:
+      freshness: *daily
+      rowVolume: {expected: {min: 6300, max: null}}
+      conversions: not-applicable
+      channelMix: not-applicable
+  - table: propel-ynab-analytics.landing_snowflake.google_ads_daily
+    workload: snowflake-loader
+    checks:
+      freshness: *daily
+      rowVolume: {expected: {min: 50000, max: null}}
+      conversions: not-applicable
+      channelMix: not-applicable
+  - table: propel-ynab-analytics.landing_snowflake.facebook_ads_daily
+    workload: snowflake-loader
+    checks:
+      freshness: *daily
+      rowVolume: {expected: {min: 3700, max: null}}
+      conversions: not-applicable
+      channelMix: not-applicable

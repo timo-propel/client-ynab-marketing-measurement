@@ -1,0 +1,87 @@
+name: Build job image
+
+on:
+  workflow_dispatch:
+    inputs:
+      job:
+        description: Job image to build (jobs/<job>/Dockerfile, built from the repository root)
+        required: true
+        type: choice
+        options: [snowflake-loader, id-hashing]
+
+permissions:
+  contents: read
+  id-token: write
+
+concurrency:
+  group: ${{ inputs.job }}-image-${{ github.sha }}
+  cancel-in-progress: false
+
+jobs:
+  build:
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    env:
+      IMAGE: us-east4-docker.pkg.dev/propel-ynab-rt/ynab-jobs/${{ inputs.job }}
+      JOB: ${{ inputs.job }}
+
+    steps:
+      - name: Check out the selected main commit
+        uses: actions/checkout@v4
+
+      - name: Authenticate to Google Cloud without a key
+        uses: google-github-actions/auth@v3
+        with:
+          workload_identity_provider: projects/338879952709/locations/global/workloadIdentityPools/github-actions/providers/github
+          service_account: github-image-builder@propel-ynab-rt.iam.gserviceaccount.com
+
+      - name: Reuse an existing immutable commit tag
+        id: existing
+        shell: bash
+        run: |
+          set -u
+          tag="${IMAGE}:${GITHUB_SHA}"
+          if hash="$(gcloud artifacts docker images describe "${tag}" --format='value(image_summary.digest)' 2>/dev/null)"; then
+            digest="${IMAGE}@${hash}"
+            if [[ ! "${digest}" =~ ^${IMAGE}@sha256:[0-9a-f]{64}$ ]]; then
+              echo "Unexpected existing image digest: ${digest}" >&2
+              exit 1
+            fi
+            echo "found=true" >> "${GITHUB_OUTPUT}"
+            echo "digest=${digest}" >> "${GITHUB_OUTPUT}"
+          else
+            echo "found=false" >> "${GITHUB_OUTPUT}"
+          fi
+
+      - name: Configure Docker authentication
+        if: steps.existing.outputs.found != 'true'
+        run: gcloud auth configure-docker us-east4-docker.pkg.dev --quiet
+
+      - name: Build and push commit-tagged image
+        if: steps.existing.outputs.found != 'true'
+        id: build
+        shell: bash
+        run: |
+          set -euo pipefail
+          tag="${IMAGE}:${GITHUB_SHA}"
+          docker build --pull --tag "${tag}" --file "jobs/${JOB}/Dockerfile" .
+          docker push "${tag}"
+          hash="$(gcloud artifacts docker images describe "${tag}" --format='value(image_summary.digest)')"
+          digest="${IMAGE}@${hash}"
+          if [[ ! "${digest}" =~ ^${IMAGE}@sha256:[0-9a-f]{64}$ ]]; then
+            echo "Unexpected image digest: ${digest}" >&2
+            exit 1
+          fi
+          echo "digest=${digest}" >> "${GITHUB_OUTPUT}"
+
+      - name: Report immutable digest
+        env:
+          DIGEST: ${{ steps.existing.outputs.digest || steps.build.outputs.digest }}
+        run: |
+          {
+            echo "## Immutable ${JOB} image"
+            echo
+            echo '```text'
+            echo "${DIGEST}"
+            echo '```'
+          } >> "${GITHUB_STEP_SUMMARY}"

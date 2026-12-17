@@ -35,3 +35,112 @@ variable "hello_schedule_enabled" {
   type        = bool
   default     = false
 }
+
+variable "snowflake_loader_image_digest" {
+  description = "Immutable snowflake-loader image reported by the Build job image workflow. Null until the first build."
+  type        = string
+  default     = null
+  nullable    = true
+
+  validation {
+    condition = var.snowflake_loader_image_digest == null || can(regex(
+      "^us-east4-docker\\.pkg\\.dev/propel-ynab-rt/ynab-jobs/snowflake-loader@sha256:[0-9a-f]{64}$",
+      var.snowflake_loader_image_digest,
+    ))
+    error_message = "snowflake_loader_image_digest must be null or the snowflake-loader repository pinned to a lowercase sha256 digest."
+  }
+}
+
+variable "snowflake_loader_schedule" {
+  description = "Far-future staging cron until the paused route is read back; then the reviewed daily time."
+  type        = string
+  default     = "0 0 1 1 *"
+}
+
+variable "snowflake_loader_schedule_enabled" {
+  description = "Keep false: no schedule runs on the test user, and Cloud Run can't reach Snowflake until JOB-005."
+  type        = bool
+  default     = false
+}
+
+variable "snowflake_credentials_version" {
+  description = "Fixed version of snowflake-loader-credentials that Timo added. Null until then."
+  type        = string
+  default     = null
+  nullable    = true
+
+  validation {
+    condition     = var.snowflake_credentials_version == null || can(regex("^[1-9][0-9]*$", var.snowflake_credentials_version))
+    error_message = "snowflake_credentials_version must be null or a positive version number; latest is forbidden."
+  }
+}
+
+variable "snowflake_sync_prefix" {
+  description = "Set only while loading the one-time sync's files: gs://propel-ynab-restricted-snowflake-sync/sync-<time>."
+  type        = string
+  default     = null
+  nullable    = true
+
+  validation {
+    condition = var.snowflake_sync_prefix == null || can(regex(
+      "^gs://propel-ynab-restricted-snowflake-sync/sync-[0-9]{8}T[0-9]{6}Z$", var.snowflake_sync_prefix,
+    ))
+    error_message = "snowflake_sync_prefix must be null or a sync folder in the sync bucket."
+  }
+}
+
+variable "snowflake_loader_backfill" {
+  description = "Manual backfill settings for snowflake-loader and id-hashing (SNOWFLAKE_TABLES, SNOWFLAKE_FROM, SNOWFLAKE_TO); empty for scheduled runs."
+  type        = map(string)
+  default     = {}
+
+  validation {
+    condition     = alltrue([for key in keys(var.snowflake_loader_backfill) : contains(["SNOWFLAKE_TABLES", "SNOWFLAKE_FROM", "SNOWFLAKE_TO"], key)])
+    error_message = "snowflake_loader_backfill takes only SNOWFLAKE_TABLES, SNOWFLAKE_FROM and SNOWFLAKE_TO."
+  }
+}
+
+variable "snowflake_sync_open" {
+  description = "True until the one-time sync is written; false removes the write-only sync account (decision 10)."
+  type        = bool
+  default     = true
+}
+
+variable "id_hashing_image_digest" {
+  description = "Immutable id-hashing image reported by the Build job image workflow. Null until the first build."
+  type        = string
+  default     = null
+  nullable    = true
+
+  validation {
+    condition = var.id_hashing_image_digest == null || can(regex(
+      "^us-east4-docker\\.pkg\\.dev/propel-ynab-rt/ynab-jobs/id-hashing@sha256:[0-9a-f]{64}$",
+      var.id_hashing_image_digest,
+    ))
+    error_message = "id_hashing_image_digest must be null or the id-hashing repository pinned to a lowercase sha256 digest."
+  }
+}
+
+variable "id_hash_salt_version" {
+  description = "Fixed id-hash-salt version created by infrastructure/scripts/create_salt.sh. Null until Timo creates it."
+  type        = string
+  default     = null
+  nullable    = true
+
+  validation {
+    condition     = var.id_hash_salt_version == null || can(regex("^[1-9][0-9]*$", var.id_hash_salt_version))
+    error_message = "id_hash_salt_version must be null or a positive version number; latest is forbidden."
+  }
+}
+
+variable "id_hashing_schedule" {
+  description = "Far-future staging cron until the paused route is read back; then a time after the loader."
+  type        = string
+  default     = "0 0 1 1 *"
+}
+
+variable "id_hashing_schedule_enabled" {
+  description = "Keep false until Timo approves a natural run."
+  type        = bool
+  default     = false
+}

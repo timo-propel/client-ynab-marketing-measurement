@@ -14,7 +14,7 @@ Most of YNAB's data is already in YNAB's own Snowflake, so one Snowflake loader 
 
 | Source | What it holds | Lands in | Loader | Status |
 |---|---|---|---|---|
-| YNAB Snowflake | users, trials, subscriptions, app and web events, marketing data (to be confirmed) | restricted (`raw_snowflake`), hashed into analytics (`landing_snowflake`) | `pipelines/snowflake` (JOB-004) | not built |
+| YNAB Snowflake | users, trials, subscriptions, app and web events, marketing data (to be confirmed) | restricted (`raw_snowflake`), hashed into analytics (`landing_snowflake`) | `pipelines/snowflake` (JOB-004) | built, routes paused until JOB-005 |
 
 ## Cloud and access
 

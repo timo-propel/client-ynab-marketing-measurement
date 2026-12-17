@@ -59,9 +59,12 @@ def problems(field_list, schemas):
         return [f"{table}: no described schema"]
     columns = {c["name"].lower(): c["type"] for c in schemas[table]}
     out = []
-    for key in ("source", "destination"):
-        if not entry.get(key):
-            out.append(f"{table}: missing {key}")
+    if not entry.get("destination"):
+        out.append(f"{table}: missing destination")
+    # Tables with person IDs land in restricted (source) and are hashed into
+    # analytics; aggregate tables without IDs land straight in analytics.
+    if bool(entry.get("source")) != bool(entry.get("id_fields")):
+        out.append(f"{table}: needs a restricted source exactly when it has id_fields")
     seen = {}
     for group in ("approved_fields", "id_fields", "dropped_fields"):
         for field in entry.get(group) or []:

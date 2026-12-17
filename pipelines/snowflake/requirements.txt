@@ -1,1 +1,6 @@
 PyYAML==6.0.2
+pyarrow==26.0.1
+snowflake-connector-python==5.4.0
+google-cloud-bigquery==3.47.2
+google-cloud-bigquery-storage==2.44.0
+google-cloud-storage==3.18.2
