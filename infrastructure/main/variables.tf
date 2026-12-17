@@ -27,7 +27,7 @@ variable "hello_image_digest" {
 variable "hello_schedule" {
   description = "Far-future staging cron until the paused route is read back; then the proof schedule."
   type        = string
-  default     = "0 0 1 1 *"
+  default     = "0 * * * *"
 }
 
 variable "hello_schedule_enabled" {
