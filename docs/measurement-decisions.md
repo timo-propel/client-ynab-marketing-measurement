@@ -43,9 +43,10 @@ Decided by: proposed, Timo.
 |---|---|---|---|
 | `trial_started` | yes | `DIM_USERS.CREATED_AT` (account creation) | once per user |
 | `subscription_started` | **yes, main target** | first paid `ACTIVATED_AT` per user, and each reactivation, in `SUBSCRIPTIONS` (`TYPE` paid or web) | again after a lapse |
-| `subscription_renewed` | no, reporting only | a new paid period on an existing subscription | every period |
+| `subscription_renewed` | no, reporting only | web and Google: a new period on the same row; Apple: a new row that follows the previous period without a gap | every period |
 
 - `subscription_started` counts web, Apple, and Google paid subscriptions. It doesn't count gift, group, or store-trial rows.
+- **An Apple row is not a subscription start.** Apple writes one row per billing period, so most Apple rows are renewals. An Apple start is a user's first paid Apple row, or a row that follows a gap after the previous period ended. Since January 2026 a lapse can't always be seen (the Apple gap below), so Apple reactivations are undercounted. First starts are not affected.
 - A trial converts when the paid start falls within **42 days** of the trial start. That is YNAB's agreed trial conversion window.
 - **Subscription cancellations are not a conversion in v1.** Per-user Apple cancellations are missing (see the Apple gap below), and the targets are starts. Churn stays a reporting metric where it is recorded.
 - A "qualified lead" stage (an early in-app score) waits on YNAB's activation decision. It is not in v1.
@@ -56,20 +57,24 @@ Decided by: proposed, Timo with Jason Hill and Haley Cemper. This settles Engine
 
 Included as activities (JOB-006), and outside the attribution spine unless a rule qualifies them:
 
-- Web and app sessions with event-level UTMs (`STG_AMPLITUDE_EVENTS`). These are the session-start touchpoints.
+- Web and app sessions from Amplitude (`STG_AMPLITUDE_EVENTS`): `session_start`, `[Amplitude] Page Viewed` and `[Amplitude] Application Installed`. These are the session-start touchpoints.
+- **Their marketing source is not in the flat columns.** In the last 90 days, none of the 115 candidate event types had `EVENT_UTM_SOURCE` set. Per-user first-touch UTMs in `DIM_USERS` are filled (650,075 of last year's 785,225 users), so v1 touchpoints get their source from there and from the survey. Touchpoint-level UTMs and referrers need the page URL and referrer from `EVENT_PROPERTIES` on `[Amplitude] Page Viewed`. That is open decision 5.
 - Referral redemptions (`FACT_REFERRALS`) and the self-reported source answer.
-- Early onboarding milestones: budget created and first transaction approved. These are the behaviours YNAB's proposed qualified-lead score would read. Their exact event names are listed below.
+- Sign-up steps: `Clicked Sign Up`, `Clicked Create User Account`, `Completed Sign Up`, `Started Trial`. These tie anonymous web visits to the new account.
+- Early onboarding milestones: `Created New Budget` and `Completed Onboarding Checklist`. These are the behaviours YNAB's proposed qualified-lead score would read. `Approved Transaction` is left out: it has 97 million events in 90 days, too many for one milestone. JOB-006 can derive the first approval later if the score needs it.
+- Subscription events from the app: `Purchased Subscription`, `Canceled Subscription`, `Lapsed Apple Subscription`, `Changed Subscription Status`. They may fill the Apple gap per user (see below).
 
 What JOB-004 loads from `STG_AMPLITUDE_EVENTS` for these:
 
-- **Event types:** the session start, every event type that carries an event-level UTM, and the two onboarding milestones. The exact `event_type` names come from the same counts-only run as the Apple gap (names and counts only), and are listed here once Timo approves D2.
+- **Event types:** the 13 named above. In the last 90 days they add up to about 22 million events a month, mostly `session_start`, against about 19 million events a day for the whole table.
 - **History from 1 Jan 2025.** The longest lookback is 72 days (D6), and the Apple gap counts start in January 2025.
-- **No advertising IDs and no nested properties in v1.** YNAB has no attribution partner and captures no click IDs. The in-app browser rule (D8) would need the user agent from a nested property, so it waits until that rule is approved.
+- **No advertising IDs.** YNAB has no attribution partner and captures no click IDs.
+- **Nested properties wait on open decision 5.** If approved, only the UTM parameters and the referrer domain are taken from the page URL of `[Amplitude] Page Viewed`, never the full URL. That changes JOB-004's field list.
 
 Excluded, and why:
 
 - **Email opens and clicks (Braze).** No Braze events have arrived since 2 May 2025. Email-tagged web sessions still count through their UTMs. Email events come back only if YNAB names a current source.
-- **Experiment exposures, transaction events, app opens.** These are high-volume product signals with no marketing intent.
+- **Experiment exposures, transaction events, app opens, `session_end`.** These are high-volume product signals with no marketing intent.
 - **Off-app activities** (live events, workshops, the book, the magazine, Typeform, support). Marketing wants them for a "true fan" view, but none is in Snowflake yet. They are added when YNAB names where each lives (open question to Haley and Reema).
 
 Decided by: proposed, Timo with Reema Al-Zaben.
@@ -142,27 +147,49 @@ Decided by: proposed, Timo with Jason Hill.
 - **D10, re-conversion:** as in the D1 table.
 - **D11, attributability:** standard. A conversion is attributable when a non-fallback rule (steps 1–5) picks its winner. Apple conversions are not affected, because starts are recorded.
 - **D12, cost grain:** ad platforms at campaign × day, from `GOOGLE_ADS_DAILY` and `FACEBOOK_ADS_DAILY`. Spend from January 2027 loads through JOB-010. Event, creator, and affiliate costs at channel × month, from an invoice sheet if YNAB provides one (open question).
-- **D13, normalisation:** rules live in a dbt seed in this repo. Signal precedence is click ID > UTM > referrer > survey. No click IDs are captured today. Malformed or missing UTMs keep their raw value and map to `direct`.
+- **D13, normalisation:** rules live in a dbt seed in this repo. Signal precedence is click ID > UTM > referrer > survey. No click IDs are captured today, and event-level UTM columns are empty, so v1 normalises per-user first-touch UTMs. Malformed or missing UTMs keep their raw value and map to `direct`.
 - **D14, winner logic:** a single rule-based winner.
 
 Decided by: proposed, Timo.
 
 ## Apple cancellation gap
 
-Since October 2025, Apple cancellations aren't recorded per user. Apple accounts for 2.07 million of the 2.77 million subscriptions ever recorded (about 75%). No Apple row in `SUBSCRIPTIONS` has `CANCELED_AT`. `BILLING_APPLE_SUBSCRIPTIONS` stops on 15 Oct 2025, and Apple's own event summary carries no user IDs.
+**Since January 2026, a growing share of Apple subscriptions has no end date in YNAB's data, so they can never be seen to cancel.** By December 2026 this covers 76,288 of the 110,149 Apple paid subscriptions open at the start of the month, or 69%. The share has grown by about 6,000 subscriptions a month since January 2026. Apple accounts for 2.07 million of the 2.77 million subscriptions ever recorded, so this is most of YNAB's subscriber base.
 
-**Effect on these decisions:** trial and subscription starts are unaffected, so attribution is too. Cancellations, churn, and Apple "active subscriber" counts after Oct 2025 are unknown or estimated. The gap stays flagged here and in reporting until YNAB closes it.
+How Apple subscriptions are recorded, from one counts-only run on 18 Dec 2026 (no row values read):
 
-**Size per month:** waiting on one counts-only run in Snowflake (JOB-003). For each month from Jan 2025 to Dec 2026, by platform, the run counts:
+- **Apple rows in `SUBSCRIPTIONS` have never carried a cancellation**, not just since October 2025. Each Apple billing period is its own row: 21,000 to 35,000 Apple paid rows start each month and about as many reach their end date. A subscription that stops shows up only as a period that ends with no next row. No Apple row records a renewal on the same row.
+- **Until December 2025, every open Apple row had an end date** (13 or fewer without one). From January 2026, new Apple rows arrive without `EXPIRES_AT` and with status 1. Today 93,001 Apple paid rows are in that state, and `DIM_USERS` shows 92,753 of those users as subscribed. Whether they still pay is unknown.
+- **`BILLING_APPLE_SUBSCRIPTIONS` stopped in October 2025.** Its last rows were created on 15 Oct 2025. Even while it ran, it recorded only 300 to 530 cancellations a month. In September 2025, for example, it recorded 306 while Apple's own aggregate reported 21,222 `Cancel` events. Apple's `Cancel` means auto-renew was switched off, not that access ended.
+- **Web and Google are complete.** Their rows stay open with no end date while they renew, and a cancellation sets both `CANCELED_AT` and `EXPIRES_AT`. Every month, recorded cancellations roughly match the periods that end.
+- **Amplitude has a per-user lead.** The app sends `Lapsed Apple Subscription` (36,312 events in the last 90 days) and `Canceled Subscription` (40,343, on all four platforms). JOB-006 should check whether these fill the gap per user.
 
-- Apple subscriptions active at the start of the month
-- subscriptions whose period ended with no cancellation recorded
-- cancellations recorded
-- renewals recorded
+| Month | Apple paid, active at month start | of them with no end date | Share | Apple's own Cancel events (aggregate) | Web: periods ended / cancellations recorded | Google paid: periods ended / cancellations recorded |
+|---|---:|---:|---:|---:|---:|---:|
+| 2025-07 | 83,678 | 1 | 0% | not reported | 933 / 1,024 | 260 / 345 |
+| 2025-08 | 87,639 | 1 | 0% | 9,853 | 930 / 1,130 | 259 / 399 |
+| 2025-09 | 92,260 | 2 | 0% | 21,222 | 969 / 1,322 | 263 / 413 |
+| 2025-10 | 98,620 | 3 | 0% | 19,742 | 1,077 / 1,324 | 275 / 464 |
+| 2025-11 | 104,701 | 6 | 0% | 19,163 | 1,093 / 1,694 | 270 / 570 |
+| 2025-12 | 109,618 | 13 | 0% | 17,751 | 2,332 / 3,442 | 712 / 1,132 |
+| 2026-01 | 112,385 | 1,861 | 2% | 20,024 | 4,763 / 4,641 | 1,423 / 1,428 |
+| 2026-02 | 111,423 | 7,039 | 6% | 23,914 | 6,173 / 3,403 | 1,574 / 1,219 |
+| 2026-03 | 109,604 | 13,937 | 13% | 16,381 | 5,379 / 3,136 | 1,332 / 1,183 |
+| 2026-04 | 109,336 | 19,274 | 18% | 16,236 | 4,504 / 3,256 | 1,463 / 1,279 |
+| 2026-05 | 108,876 | 24,281 | 22% | 15,832 | 4,224 / 2,931 | 1,348 / 1,186 |
+| 2026-06 | 109,273 | 29,252 | 27% | 16,312 | 4,156 / 3,627 | 1,304 / 1,164 |
+| 2026-07 | 109,711 | 34,538 | 31% | 15,232 | 4,475 / 3,610 | 1,225 / 1,198 |
+| 2026-08 | 110,415 | 40,740 | 37% | 16,225 | 4,662 / 3,893 | 1,338 / 1,241 |
+| 2026-09 | 110,984 | 47,329 | 43% | 15,099 | 4,661 / 3,459 | 1,370 / 1,126 |
+| 2026-10 | 112,148 | 54,951 | 49% | 13,249 | 4,686 / 3,651 | 1,350 / 1,053 |
+| 2026-11 | 111,369 | 61,556 | 55% | 11,394 | 4,483 / 3,938 | 1,252 / 1,056 |
+| 2026-12 (to 18 Dec) | 110,149 | 76,288 | 69% | 5,796 | 2,634 / 2,601 | 750 / 710 |
 
-It sets these next to web and Google, and next to Apple's own aggregate cancellation events. The table goes here once Timo has run it.
+**Effect on these decisions:** trial and subscription starts are still recorded, so attribution to starts is unaffected. Apple churn, Apple active-subscriber counts and Apple renewals from January 2026 are unknown, and the share grows each month. Reporting flags them as unknown, not as zero.
 
-Decided by: Timo asked for the gap to be sized and kept flagged (16 Dec 2026). How to fill it is open decision 2 in JOB-003.
+**Recommendation for open decision 2:** keep (c), with no cancellations in the v1 conversions. Don't infer Apple churn from end dates, because most open Apple rows no longer have one. JOB-006 tests the Amplitude `Lapsed Apple Subscription` and `Canceled Subscription` events against Apple's monthly aggregate. If they match, they become the per-user Apple churn source. A warning test in JOB-006 tracks the no-end-date share, so we notice if YNAB fixes it.
+
+Decided by: Timo asked for the gap to be sized and kept flagged (16 Dec 2026). Sized 18 Dec 2026. How to fill it is open decision 2 in JOB-003.
 
 ## Open with YNAB
 
