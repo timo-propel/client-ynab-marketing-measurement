@@ -6,7 +6,7 @@ YNAB (You Need A Budget) sells a budgeting app by subscription, after a free tri
 
 ## Measurement goal
 
-Which channels and initiatives bring YNAB trials and subscriptions, and at what cost. The conversion set, channel taxonomy and attribution rules are decided in JOB-003 and recorded in `docs/measurement-decisions.md`.
+Which channels and initiatives bring YNAB trials and subscriptions, and at what cost. The conversion set, glossary, entity model, channel taxonomy and attribution rules (D1–D14) are recorded in `docs/measurement-decisions.md` (JOB-003); each counts once the person named there approves it.
 
 ## Sources
 
@@ -28,4 +28,7 @@ The job briefs live in the YNAB Space as artifacts; the order is in the "YNAB jo
 
 | Person | Role | Decides |
 |---|---|---|
-| Timo Dechau | Owner | Everything in `docs/decisions.md`, schedules, salt, Snowflake scope |
+| Timo Dechau | Owner | Everything in `docs/decisions.md` and `docs/measurement-decisions.md`, schedules, salt, Snowflake scope |
+| Haley Cemper (YNAB) | Head of Marketing | Success metric, channel taxonomy, which conversions marketing is judged on |
+| Jason Hill (YNAB) | Marketing data lead | Conversion stages and windows, sources of truth; out most of January 2027 |
+| Reema Al-Zaben (YNAB) | Marketing Operations | 2027 paid channels and spend, journey activities; point person in January 2027 |
