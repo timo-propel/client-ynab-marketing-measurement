@@ -2,7 +2,7 @@
 
 This file is YNAB's configuration record for the Propel Marketing Measurement Framework. It holds decisions D1–D14, the glossary, and the entity model. JOB-006 to JOB-009 build from it, and YNAB reviews this one page instead of each model.
 
-Everything below was **proposed by Propel on 17 Dec 2026 (JOB-003)** from the source audit (`docs/source-audit.md`), Engine's `ynab` context, and Prosper as a reference for consumer subscriptions. A decision counts only once the person named in its line approves it. Their name and the date then replace "proposed". Questions still open with YNAB are listed at the end and tracked in Engine's `ynab` context.
+Propel proposed everything below on 17 Dec 2026 (JOB-003). The proposal drew on the source audit (`docs/source-audit.md`), Engine's `ynab` context, and Prosper as a reference for consumer subscriptions. **Timo Dechau approved D1–D14, the glossary and the entity model on 25 Dec 2026.** YNAB's review is still to come, recorded in the sign-off table at the end. Questions still open with YNAB are listed at the end and tracked in Engine's `ynab` context.
 
 ## Who decides
 
@@ -35,7 +35,7 @@ Each term is defined in YNAB's own words, with its source of truth in YNAB's Sno
 - **No account entity in v1.** YNAB sells to individuals. Family groups (`FAMILY_ID`) and shared budgets exist, but marketing doesn't report on them, so D5's account pooling doesn't apply. `family_id` is loaded hashed, so a household entity can be added later without a reload.
 - **No opportunity entity.** YNAB has no sales stage.
 
-Decided by: proposed, Timo.
+Decided by: Timo Dechau, 25 Dec 2026.
 
 ## D1: Conversion stages
 
@@ -51,7 +51,7 @@ Decided by: proposed, Timo.
 - **Subscription cancellations are not a conversion in v1.** Per-user Apple cancellations are missing (see the Apple gap below), and the targets are starts. Churn stays a reporting metric where it is recorded.
 - A "qualified lead" stage (an early in-app score) waits on YNAB's activation decision. It is not in v1.
 
-Decided by: proposed, Timo with Jason Hill and Haley Cemper. This settles Engine's question "Which conversion stages do we model…".
+Decided by: Timo Dechau, 25 Dec 2026. YNAB review pending: Jason Hill and Haley Cemper. This answers Engine's question "Which conversion stages do we model…" once YNAB confirms.
 
 ## D2: Journey activities
 
@@ -109,7 +109,7 @@ The taxonomy groups channels by behaviour. Paid search and paid social are inclu
 
 The rules start from YNAB's `ANALYTICS.UTM_SOURCES` grouping and the survey's answer options. Every rule keeps the raw value next to the channel. Creators and affiliates are separate channels because Jason and Barbara expect affiliates to be undercounted when the two blur together.
 
-Decided by: proposed, Timo with Haley Cemper.
+Decided by: Timo Dechau, 25 Dec 2026. YNAB review pending: Haley Cemper.
 
 ## D6: Lookback windows
 
@@ -118,13 +118,13 @@ Decided by: proposed, Timo with Haley Cemper.
 | `trial_started` | 30 days | Web visits before sign-up. Most journeys start on the web |
 | `subscription_started` | 30 days before the trial start, plus the trial up to 42 days | Credit stays with what brought the trial |
 
-Decided by: proposed, Timo with Jason Hill.
+Decided by: Timo Dechau, 25 Dec 2026. YNAB review pending: Jason Hill.
 
 ## D7: Synthetic touchpoint placement
 
 The self-reported "how did you hear about us" answer (`DIM_USERS.SELF_REPORTED_SOURCE`) is placed **just before the trial start** it was collected with. This is the framework default. Before September 2025, YNAB deleted user data on cancellation, so older survey history is incomplete.
 
-Decided by: proposed, Timo.
+Decided by: Timo Dechau, 25 Dec 2026.
 
 ## D8: Re-attribution rules
 
@@ -132,7 +132,7 @@ Decided by: proposed, Timo.
 - No TV rule in v1. Add live-event windows by geography once YNAB shares its 2027 event calendar.
 - Clean up internal referrers: ynab.com and app.ynab.com don't count as a source.
 
-Decided by: proposed, Timo.
+Decided by: Timo Dechau, 25 Dec 2026.
 
 ## D9: Attribution rule chain (model `ynab_v1`)
 
@@ -147,7 +147,7 @@ For each target, the winning touchpoint is chosen in this order:
 
 This order keeps YNAB's current model as a second model, `ynab_legacy` (gift → survey → UTM → store → organic → unattributed), so both run side by side. Paid comes first because 2027 spend decisions need it. YNAB's current model favours word of mouth.
 
-Decided by: proposed, Timo with Jason Hill.
+Decided by: Timo Dechau, 25 Dec 2026. YNAB review pending: Jason Hill.
 
 ## D10–D14
 
@@ -157,7 +157,7 @@ Decided by: proposed, Timo with Jason Hill.
 - **D13, normalisation:** rules live in a dbt seed in this repo. Signal precedence is click ID > UTM > referrer > survey. Click IDs exist only as flags on page views. Visits are normalised from page-view UTMs and referrers, and users from their first-touch UTMs. Malformed or missing UTMs keep their raw value and map to `direct`.
 - **D14, winner logic:** a single rule-based winner.
 
-Decided by: proposed, Timo.
+Decided by: Timo Dechau, 25 Dec 2026.
 
 ## Apple cancellation gap
 
@@ -209,6 +209,15 @@ These are tracked in Engine's `ynab` context. Each one settles a line above.
 - Whether Braze still sends, and where its events are (Reema): D2.
 - Where per-user Apple subscription status lives since October 2025 (Jason): the Apple gap.
 - Click IDs, `utm_content` and `utm_term`, and the HTTP referrer in Amplitude (Jason): D13.
+
+## Sign-off
+
+| Role | Name | Date |
+|---|---|---|
+| Propel lead | Timo Dechau | 25 Dec 2026 |
+| YNAB marketing | Haley Cemper | pending: success metric, D1, D3 |
+| YNAB marketing data | Jason Hill | pending: D1, D6, D9 (out most of January 2027) |
+| YNAB marketing operations | Reema Al-Zaben | pending: D2 off-app activities, D12 |
 
 ## Changes after sign-off
 
