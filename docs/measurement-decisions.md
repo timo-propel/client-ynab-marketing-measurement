@@ -83,7 +83,7 @@ Excluded, and why:
 - **Experiment exposures, transaction events, app opens, session starts and ends.** These are high-volume product signals that carry no source of their own.
 - **Off-app activities** (live events, workshops, the book, the magazine, Typeform, support). Marketing wants them for a "true fan" view, but none is in Snowflake yet. They are added when YNAB names where each lives (open question to Haley and Reema).
 
-Decided by: proposed, Timo with Reema Al-Zaben.
+Decided by: Timo Dechau, 25 Dec 2026, including touchpoint-level sources from page-view properties (JOB-003 open decision 5, option b). Reema Al-Zaben reviews the off-app activities when YNAB answers.
 
 ## D3: Channel taxonomy
 
