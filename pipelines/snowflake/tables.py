@@ -112,6 +112,11 @@ class Table:
         return next(c.type for c in self.columns if c.name == self.date_column)
 
     @property
+    def utm_columns(self) -> tuple[str, ...]:
+        """UTM text, where an email-like value is nulled and counted (JOB-003, Timo, 25 Dec 2026)."""
+        return tuple(name for name in self.text_columns if "utm" in name.split("_"))
+
+    @property
     def derived_columns(self) -> tuple[Column, ...]:
         return tuple(c for c in self.columns if c.source)
 
@@ -320,13 +325,32 @@ def forbidden_text(table: Table, batch: pa.Table) -> str | None:
     return None
 
 
-def convert_batch(table: Table, batch: pa.Table) -> pa.Table:
+NULLED_UTMS = "email_like_utm_nulled"
+
+
+def null_email_utms(table: Table, batch: pa.Table, stats: dict[str, int] | None) -> pa.Table:
+    """An email-like UTM value becomes null and is counted instead of failing the run,
+    so one newsletter link can't stop every daily load. Only the count is kept."""
+    for name in table.utm_columns:
+        column = batch.column(name)
+        hits = pc.fill_null(pc.match_substring_regex(column, EMAIL_LIKE), False)
+        nulled = pc.sum(hits).as_py() or 0
+        if nulled:
+            index = batch.column_names.index(name)
+            batch = batch.set_column(index, batch.field(index), pc.if_else(hits, pa.scalar(None, pa.string()), column))
+        if stats is not None:
+            stats[NULLED_UTMS] = stats.get(NULLED_UTMS, 0) + nulled
+    return batch
+
+
+def convert_batch(table: Table, batch: pa.Table, stats: dict[str, int] | None = None) -> pa.Table:
     """Snowflake's Arrow batch (upper-case names, Snowflake types) to the BigQuery shape."""
     expected = [c.name.upper() for c in table.columns]
     if batch.column_names != expected:
         raise LoadError("SOURCE_SHAPE_INVALID")
     converted = pa.table([_cast(batch.column(i), column) for i, column in enumerate(table.columns)],
                          schema=arrow_schema(table))
+    converted = null_email_utms(table, converted, stats)
     if code := forbidden_text(table, converted):
         raise LoadError(code)
     return converted

@@ -101,7 +101,7 @@ def event_report(connection, table: Table, window: Window) -> list[str]:
         lines += [f"page paths with {name}: {count}" for name, count in zip(PATH_PATTERNS, counts)]
         utms = [_derived(table, f) for f in ("utm_source", "utm_medium", "utm_campaign", "utm_content", "utm_term")]
         cursor.execute(f"SELECT COUNT_IF({' OR '.join(EMAIL_LIKE_SQL.format(u) for u in utms)}) FROM {source}", params)
-        lines.append(f"rows with an email-like UTM value (would fail the load): {cursor.fetchone()[0]}")
+        lines.append(f"rows with an email-like UTM value (nulled by the load): {cursor.fetchone()[0]}")
         cursor.execute(f"SELECT SPLIT_PART({path}, '/', 2) AS s, COUNT(*) AS n FROM {source} AND {page} "
                        f"GROUP BY 1 HAVING COUNT(*) >= {MIN_SEGMENT_ROWS} ORDER BY 2 DESC LIMIT 40", params)
         segments: dict[str, int] = {}

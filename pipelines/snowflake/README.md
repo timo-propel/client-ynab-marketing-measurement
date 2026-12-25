@@ -29,9 +29,9 @@ Eight paths of `event_properties` load as flat fields (`derived_fields` in the f
 
 - **Domains** keep the lowercased host. IP literals become null, because IP addresses never load (decision 6).
 - **Page paths** keep the path only, without query string or fragment. Segments that may carry a personal token become `:token`: a segment after `invite`, `reset`, `password`, `confirm`, `verify`, `token`, `unsubscribe`, `referral`, `r`, `gift`, `redeem`, `join`, `accept`, `share`, `users`, `u`, `family` or `email`, and any email-like value, UUID, number of six or more digits, or segment of 16 or more characters with a digit. Referral codes count as tokens: each is tied to one user.
-- **An email-like UTM value still fails the run**, as for any approved text, so it gets reviewed instead of silently dropped.
+- **An email-like UTM value becomes null and is counted** (Timo, 25 Dec 2026, via JOB-003), so one newsletter link can't stop every daily load. This covers every text column named for a UTM: the five event-property UTMs, `event_utm_*` and `initial_utm_*`. The log line gives the count per table (`email_like_utm_nulled`), never the value; the sync manifest carries the runner's count to the loader. An email-like value in any other approved text still fails the run.
 
-The runner script prints a numbers-only report before it writes anything: rows per event type and month, each type's first day, how many page paths match each token pattern, rows with an email-like UTM, and first path segments seen at least 100 times (masked). `--report-only` stops after the report.
+The runner script prints a numbers-only report before it writes anything: rows per event type and month, each type's first day, how many page paths match each token pattern, rows with an email-like UTM (which the load nulls), and first path segments seen at least 100 times (masked). `--report-only` stops after the report.
 
 History bounds also drop YNAB's 1970 and 2255 outlier dates. A manual backfill sets `SNOWFLAKE_TABLES` (comma-separated names), `SNOWFLAKE_FROM` (a date or `history`) and `SNOWFLAKE_TO` (exclusive); in Terraform that is `snowflake_loader_backfill`, which id-hashing takes too.
 
@@ -39,7 +39,7 @@ History bounds also drop YNAB's 1970 and 2255 outlier dates. A manual backfill s
 
 - The live Snowflake columns must match the field list exactly: an unlisted column fails with `UNKNOWN_SOURCE_FIELDS`, a missing or retyped one with `SOURCE_SCHEMA_INVALID`. Only listed columns are selected, so dropped columns are never read.
 - Every Arrow batch is cast to the field list's BigQuery types (`CAST_FAILED`). Snowflake `TIMESTAMP_NTZ` is read as UTC. Number IDs become plain digits, so Amplitude IDs from events (`NUMBER`) and merges (`TEXT`) hash alike.
-- An email-like or IP-address value in any approved text column fails the run (`EMAIL_LIKE_TEXT`, `IP_LIKE_TEXT`).
+- An email-like or IP-address value in any approved text column fails the run (`EMAIL_LIKE_TEXT`, `IP_LIKE_TEXT`), except that an email-like UTM value becomes null and is counted.
 - A row outside the window fails the run (`ROW_OUTSIDE_WINDOW`), since a rerun would otherwise double it.
 
 ## Writes
