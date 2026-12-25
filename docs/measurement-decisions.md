@@ -76,6 +76,7 @@ What JOB-004 loads from `STG_AMPLITUDE_EVENTS`:
 - **No `session_start`, `session_end` or `[Amplitude] Application Installed`.** That drops about 20 million events a month.
 - **History from 1 Jan 2025.** The longest lookback is 72 days (D6), and the Apple gap counts start in January 2025.
 - **No advertising IDs.** YNAB has no attribution partner.
+- **An email-like UTM value is set to null and counted.** It doesn't fail the load (Timo, 25 Dec 2026). Logs carry only the count. Page paths are masked to `:token` wherever a segment could identify a person.
 
 Excluded, and why:
 
