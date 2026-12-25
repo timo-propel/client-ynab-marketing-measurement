@@ -2,7 +2,7 @@
 
 This file is YNAB's configuration record for the Propel Marketing Measurement Framework. It holds decisions D1–D14, the glossary, and the entity model. JOB-006 to JOB-009 build from it, and YNAB reviews this one page instead of each model.
 
-Propel proposed everything below on 17 Dec 2026 (JOB-003). The proposal drew on the source audit (`docs/source-audit.md`), Engine's `ynab` context, and Prosper as a reference for consumer subscriptions. **Timo Dechau approved D1–D14, the glossary and the entity model on 25 Dec 2026.** YNAB's review is still to come, recorded in the sign-off table at the end. Questions still open with YNAB are listed at the end and tracked in Engine's `ynab` context.
+Propel proposed everything below on 17 Dec 2026 (JOB-003). The proposal drew on the source audit (`docs/source-audit.md`), Engine's `ynab` context, and Prosper as a reference for consumer subscriptions. **Timo Dechau approved D1–D14, the glossary and the entity model on 25 Dec 2026.** These decisions apply from then, so the January 2027 work can start. YNAB reviews them later, against the first results (Timo, 25 Dec 2026). Any change goes into the table of changes at the end. Questions still open with YNAB are listed at the end and tracked in Engine's `ynab` context.
 
 ## Who decides
 
@@ -51,7 +51,7 @@ Decided by: Timo Dechau, 25 Dec 2026.
 - **Subscription cancellations are not a conversion in v1.** Per-user Apple cancellations are missing (see the Apple gap below), and the targets are starts. Churn stays a reporting metric where it is recorded.
 - A "qualified lead" stage (an early in-app score) waits on YNAB's activation decision. It is not in v1.
 
-Decided by: Timo Dechau, 25 Dec 2026. YNAB review pending: Jason Hill and Haley Cemper. This answers Engine's question "Which conversion stages do we model…" once YNAB confirms.
+Decided by: Timo Dechau, 25 Dec 2026. YNAB reviews later: Jason Hill and Haley Cemper.
 
 ## D2: Journey activities
 
@@ -109,7 +109,7 @@ The taxonomy groups channels by behaviour. Paid search and paid social are inclu
 
 The rules start from YNAB's `ANALYTICS.UTM_SOURCES` grouping and the survey's answer options. Every rule keeps the raw value next to the channel. Creators and affiliates are separate channels because Jason and Barbara expect affiliates to be undercounted when the two blur together.
 
-Decided by: Timo Dechau, 25 Dec 2026. YNAB review pending: Haley Cemper.
+Decided by: Timo Dechau, 25 Dec 2026. YNAB reviews later: Haley Cemper.
 
 ## D6: Lookback windows
 
@@ -118,7 +118,7 @@ Decided by: Timo Dechau, 25 Dec 2026. YNAB review pending: Haley Cemper.
 | `trial_started` | 30 days | Web visits before sign-up. Most journeys start on the web |
 | `subscription_started` | 30 days before the trial start, plus the trial up to 42 days | Credit stays with what brought the trial |
 
-Decided by: Timo Dechau, 25 Dec 2026. YNAB review pending: Jason Hill.
+Decided by: Timo Dechau, 25 Dec 2026. YNAB reviews later: Jason Hill.
 
 ## D7: Synthetic touchpoint placement
 
@@ -147,7 +147,7 @@ For each target, the winning touchpoint is chosen in this order:
 
 This order keeps YNAB's current model as a second model, `ynab_legacy` (gift → survey → UTM → store → organic → unattributed), so both run side by side. Paid comes first because 2027 spend decisions need it. YNAB's current model favours word of mouth.
 
-Decided by: Timo Dechau, 25 Dec 2026. YNAB review pending: Jason Hill.
+Decided by: Timo Dechau, 25 Dec 2026. YNAB reviews later: Jason Hill.
 
 ## D10–D14
 
@@ -215,9 +215,9 @@ These are tracked in Engine's `ynab` context. Each one settles a line above.
 | Role | Name | Date |
 |---|---|---|
 | Propel lead | Timo Dechau | 25 Dec 2026 |
-| YNAB marketing | Haley Cemper | pending: success metric, D1, D3 |
-| YNAB marketing data | Jason Hill | pending: D1, D6, D9 (out most of January 2027) |
-| YNAB marketing operations | Reema Al-Zaben | pending: D2 off-app activities, D12 |
+| YNAB marketing | Haley Cemper | after first results: success metric, D1, D3 |
+| YNAB marketing data | Jason Hill | after first results: D1, D6, D9 |
+| YNAB marketing operations | Reema Al-Zaben | after first results: D2 off-app activities, D12 |
 
 ## Changes after sign-off
 
