@@ -7,7 +7,7 @@ locals {
 
   # One entry per field list: person-level tables have a restricted source and
   # a hashed landing copy; aggregate tables only a landing table. Both carry
-  # the approved columns, then the ID columns as STRING.
+  # the approved columns, the ID columns as STRING, then the derived fields.
   snowflake_field_lists = {
     for file in fileset("${path.module}/../../pipelines/snowflake/field_lists", "*.yml") :
     trimsuffix(file, ".yml") => yamldecode(file("${path.module}/../../pipelines/snowflake/field_lists/${file}")).sources[0]
@@ -23,6 +23,7 @@ locals {
         columns = concat(
           [for field in entry.approved_fields : { name = field.name, type = field.type }],
           [for field in coalesce(entry.id_fields, []) : { name = field.name, type = "STRING" }],
+          [for field in try(entry.derived_fields, []) : { name = field.name, type = field.type }],
         )
       }
     }

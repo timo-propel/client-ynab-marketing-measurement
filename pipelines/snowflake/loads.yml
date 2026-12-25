@@ -7,8 +7,10 @@
 #   sets SNOWFLAKE_FROM and SNOWFLAKE_TO, bounded by max_days per run and never
 #   before history_from (which also drops YNAB's 1970 and 2255 outlier dates).
 # partition: day-partition the BigQuery tables on date_column (large tables only).
-# event_types: only these values of event_type are loaded. An empty list loads
-#   nothing until JOB-003 names the types; null would load every type.
+# event_types: only these values of event_type are loaded, each optionally
+#   only when a named condition holds (`when`, defined in snowflake_loader.py)
+#   and before a date (`until`, exclusive). An empty mapping loads nothing;
+#   leaving it out would load every type.
 version: 1
 tables:
   dim_users:
@@ -27,14 +29,32 @@ tables:
     history_from: "2021-01-01"
     max_days: 3000
     partition: true
+  # JOB-003 D2, approved by Timo on 25 Dec 2026: marketing page views, YNAB's
+  # old website events while they carried UTMs, and ten funnel events. About
+  # 600,000 rows a month, so the whole history fits in one window.
   stg_amplitude_events:
     mode: window
     date_column: event_time
     lookback_days: 3
-    history_from: "2020-01-01"
-    max_days: 31
+    history_from: "2025-01-01"
+    max_days: 800
     partition: true
-    event_types: []
+    event_types:
+      "[Amplitude] Page Viewed": {when: marketing_page_view}
+      Viewed Home: {when: event_utm_source, until: "2025-06-01"}
+      Viewed Pricing: {when: event_utm_source, until: "2025-06-01"}
+      Viewed 34 Day Trial: {when: event_utm_source, until: "2025-06-01"}
+      Viewed Prospect Landing Page: {when: event_utm_source, until: "2025-06-01"}
+      Clicked Sign Up: {}
+      Clicked Create User Account: {}
+      Completed Sign Up: {}
+      Started Trial: {}
+      Created New Budget: {}
+      Completed Onboarding Checklist: {}
+      Purchased Subscription: {}
+      Canceled Subscription: {}
+      Lapsed Apple Subscription: {}
+      Changed Subscription Status: {}
   # Ad spend: Fivetran restates recent days, so the window is 30 days.
   agg_daily_paid_ad_campaigns:
     mode: window

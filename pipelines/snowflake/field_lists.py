@@ -41,6 +41,15 @@ MUST_DROP = re.compile(
 )
 
 
+# derived_fields read one path of a dropped JSON column. These paths carry full
+# URLs, page titles or click IDs and never leave as text (JOB-003 D2).
+JSON_TYPES = {"VARIANT", "OBJECT"}
+FORBIDDEN_PATHS = {"[Amplitude] Page URL", "[Amplitude] Page Location", "[Amplitude] Page Title", "referrer"}
+PRESENCE_ONLY_PATHS = {"gclid", "fbclid", "ttclid", "msclkid", "wbraid", "gbraid", "dclid", "twclid", "li_fat_id"}
+TRANSFORMS = {"text": "STRING", "domain": "STRING", "url_path": "STRING", "present": "BOOL"}
+JSON_PATH = re.compile(r"^[A-Za-z0-9_\[\] ]+$")
+
+
 def load_schemas(path=SCHEMA_FILE):
     return json.loads(Path(path).read_text())
 
@@ -86,4 +95,20 @@ def problems(field_list, schemas):
     for name in columns:
         if name not in seen:
             out.append(f"{table}.{name}: column in no group")
+    for field in entry.get("derived_fields") or []:
+        name, origin, path = field.get("name"), field.get("from"), field.get("path")
+        if name in seen or name in columns:
+            out.append(f"{table}.{name}: derived field name is already used")
+            continue
+        seen[name] = "derived_fields"
+        if seen.get(origin) != "dropped_fields" or columns.get(origin) not in JSON_TYPES:
+            out.append(f"{table}.{name}: must read a dropped JSON column")
+        if not isinstance(path, str) or not JSON_PATH.fullmatch(path) or path in FORBIDDEN_PATHS:
+            out.append(f"{table}.{name}: path not allowed")
+        elif path in PRESENCE_ONLY_PATHS and field.get("transform") != "present":
+            out.append(f"{table}.{name}: click IDs load only as present or not")
+        if TRANSFORMS.get(field.get("transform")) != field.get("type"):
+            out.append(f"{table}.{name}: transform and type don't match")
+        if MUST_DROP.search(name.upper()):
+            out.append(f"{table}.{name}: must be dropped")
     return out

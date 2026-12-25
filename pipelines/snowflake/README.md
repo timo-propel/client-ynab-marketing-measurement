@@ -12,10 +12,26 @@ Status: built, with both routes to be created paused. The scheduled route can't 
 | --- | --- | --- | --- |
 | `dim_users`, `subscriptions`, `fact_referrals` | snapshot: the whole table replaces the landing table | none | all |
 | `amplitude_merge_ids` | window on `merge_server_time` | last 3 days | 2021-01-01 |
-| `stg_amplitude_events` | window on `event_time`, at most 31 days per run | last 3 days | 2020-01-01 |
+| `stg_amplitude_events` | window on `event_time`, approved event types only | last 3 days | 2025-01-01 |
 | `agg_daily_paid_ad_campaigns`, `google_ads_daily`, `facebook_ads_daily` | window on `date` | last 30 days, because Fivetran restates recent days | 2022 (Google Ads 2004) |
 
-**Events load nothing yet.** `stg_amplitude_events` has `event_types: []` until JOB-003 names the event types to keep, so the 13.4 billion rows are never read in full. Once the list is set, backfill it month by month.
+## Which events load
+
+JOB-003's decision D2 (Timo, 25 Dec 2026) sets the event types in `loads.yml`. Nothing else in the 13.4 billion rows is read:
+
+- `[Amplitude] Page Viewed`, only when the event properties carry a UTM (`utm_source`, `_medium`, `_campaign`, `_content`, `_term`), a click ID (`gclid`, `fbclid`, `ttclid`), or a `referring_domain` that isn't `ynab.com` or one of its subdomains. Blank values and Amplitude's `EMPTY` count as unset.
+- YNAB's old website events `Viewed Home`, `Viewed Pricing`, `Viewed 34 Day Trial` and `Viewed Prospect Landing Page`, only before 1 Jun 2025 and only with `event_utm_source` set.
+- Ten funnel events, unfiltered: `Clicked Sign Up`, `Clicked Create User Account`, `Completed Sign Up`, `Started Trial`, `Created New Budget`, `Completed Onboarding Checklist`, `Purchased Subscription`, `Canceled Subscription`, `Lapsed Apple Subscription`, `Changed Subscription Status`.
+
+Session events and `[Amplitude] Application Installed` aren't loaded; JOB-006 builds sessions from the page views. At about 600,000 rows a month, one window covers the whole history (`max_days: 800`).
+
+Eight paths of `event_properties` load as flat fields (`derived_fields` in the field list): the five UTMs, `referring_domain`, `page_domain` and `page_path`. `gclid`, `fbclid` and `ttclid` load only as `has_gclid`, `has_fbclid` and `has_ttclid`. The field list check refuses the page URL, page location, page title and referrer paths, and any click ID as text. No other nested property is read, and no advertising IDs.
+
+- **Domains** keep the lowercased host. IP literals become null, because IP addresses never load (decision 6).
+- **Page paths** keep the path only, without query string or fragment. Segments that may carry a personal token become `:token`: a segment after `invite`, `reset`, `password`, `confirm`, `verify`, `token`, `unsubscribe`, `referral`, `r`, `gift`, `redeem`, `join`, `accept`, `share`, `users`, `u`, `family` or `email`, and any email-like value, UUID, number of six or more digits, or segment of 16 or more characters with a digit. Referral codes count as tokens: each is tied to one user.
+- **An email-like UTM value still fails the run**, as for any approved text, so it gets reviewed instead of silently dropped.
+
+The runner script prints a numbers-only report before it writes anything: rows per event type and month, each type's first day, how many page paths match each token pattern, rows with an email-like UTM, and first path segments seen at least 100 times (masked). `--report-only` stops after the report.
 
 History bounds also drop YNAB's 1970 and 2255 outlier dates. A manual backfill sets `SNOWFLAKE_TABLES` (comma-separated names), `SNOWFLAKE_FROM` (a date or `history`) and `SNOWFLAKE_TO` (exclusive); in Terraform that is `snowflake_loader_backfill`, which id-hashing takes too.
 
@@ -38,13 +54,14 @@ Decision 10: the runner on YNAB's tailnet reads Snowflake with this code and wri
 
 The runner signs in to Google as Timo impersonating the sync account, because org policy blocks service account keys and the account isn't reachable from Amp orbs. `sync_from_runner.py` refuses any other Google identity (`NOT_IMPERSONATING_SYNC_ACCOUNT`). Snowflake login comes from the runner's dbt profile (`propel_readonly`); the key passphrase is asked for and never stored.
 
-Timo runs, in fish on the runner:
+Timo runs, in fish on the runner. The first run prints only the events report; send it to the JOB-004 thread before the second run, which writes the sync:
 
 ```fish
 cd /home/tmo/roadtothebeach/propel/projects/client_ynab
 git clone --depth 1 https://github.com/timo-propel/client-ynab-marketing-measurement.git ynab-sync
 gcloud auth application-default login --impersonate-service-account=snowflake-sync-writer@propel-ynab-rt.iam.gserviceaccount.com
 ynab-vpn on; and curl -s https://ifconfig.me; and echo
+uv run --no-project --with-requirements ynab-sync/pipelines/snowflake/requirements.txt python ynab-sync/pipelines/snowflake/sync_from_runner.py --report-only
 uv run --no-project --with-requirements ynab-sync/pipelines/snowflake/requirements.txt python ynab-sync/pipelines/snowflake/sync_from_runner.py
 ynab-vpn off
 gcloud auth application-default revoke; rm -rf ynab-sync; ls

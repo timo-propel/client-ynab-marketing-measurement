@@ -3,6 +3,8 @@ the Arrow conversion and checks every batch passes before anything is written.""
 
 from __future__ import annotations
 
+import ipaddress
+import re
 from dataclasses import dataclass
 from datetime import date, timedelta
 from pathlib import Path
@@ -50,6 +52,21 @@ class Column:
     name: str  # lowercase, as in BigQuery
     type: str  # BigQuery type; ID columns are STRING
     id_type: str | None = None  # set for ID columns, which are hashed into analytics
+    source: str | None = None  # derived fields: the dropped JSON column they read
+    path: str | None = None  # derived fields: the exact key in that column
+    transform: str | None = None  # derived fields: text, domain, url_path or present
+
+
+@dataclass(frozen=True)
+class EventRule:
+    """One approved event type: an optional named condition and an end date."""
+    when: str | None = None  # a key of EVENT_CONDITIONS
+    until: date | None = None  # exclusive
+
+
+# Named conditions an event rule may require (JOB-003 D2). snowflake_loader
+# turns each into SQL over the table's columns and derived fields.
+EVENT_CONDITIONS = {"marketing_page_view", "event_utm_source"}
 
 
 @dataclass(frozen=True)
@@ -75,7 +92,7 @@ class Table:
     history_from: date | None = None
     max_days: int = 0
     partition: bool = False
-    event_types: tuple[str, ...] | None = None
+    event_types: Mapping[str, EventRule] | None = None
 
     @property
     def target(self) -> str:
@@ -95,9 +112,13 @@ class Table:
         return next(c.type for c in self.columns if c.name == self.date_column)
 
     @property
+    def derived_columns(self) -> tuple[Column, ...]:
+        return tuple(c for c in self.columns if c.source)
+
+    @property
     def skipped(self) -> bool:
         """An empty event type list means JOB-003 hasn't approved any yet."""
-        return self.event_types == ()
+        return self.event_types is not None and not self.event_types
 
 
 def load_tables(field_list_dir: Path = field_lists.FIELD_LIST_DIR, loads_file: Path = LOADS_FILE) -> dict[str, Table]:
@@ -112,9 +133,18 @@ def load_tables(field_list_dir: Path = field_lists.FIELD_LIST_DIR, loads_file: P
         spec = specs.get(name)
         if not isinstance(spec, dict) or spec.get("mode") not in ("snapshot", "window"):
             raise LoadError("CONFIG_INVALID")
+        # Approved, then IDs, then derived: the BigQuery tables add columns at the end.
         columns = tuple(Column(f["name"], f["type"]) for f in entry["approved_fields"]) + tuple(
-            Column(f["name"], "STRING", f["id_type"]) for f in entry["id_fields"] or [])
-        event_types = spec.get("event_types", None)
+            Column(f["name"], "STRING", f["id_type"]) for f in entry["id_fields"] or []) + tuple(
+            Column(f["name"], f["type"], source=f["from"], path=f["path"], transform=f["transform"])
+            for f in entry.get("derived_fields") or [])
+        try:
+            event_types = None if spec.get("event_types") is None else {
+                name: EventRule(when=(rule or {}).get("when"),
+                                until=date.fromisoformat((rule or {})["until"]) if (rule or {}).get("until") else None)
+                for name, rule in spec["event_types"].items()}
+        except (AttributeError, TypeError, ValueError):
+            raise LoadError("CONFIG_INVALID") from None
         history = spec.get("history_from")
         table = Table(
             name=name,
@@ -129,12 +159,14 @@ def load_tables(field_list_dir: Path = field_lists.FIELD_LIST_DIR, loads_file: P
             history_from=date.fromisoformat(history) if history else None,
             max_days=int(spec.get("max_days", 0)),
             partition=bool(spec.get("partition", False)),
-            event_types=None if event_types is None else tuple(event_types),
+            event_types=event_types,
         )
         names = [c.name for c in columns]
         if (table.date_column not in names or table.date_type not in ("DATE", "TIMESTAMP")
                 or (table.mode == "window" and not (table.lookback_days > 0 and table.max_days > 0 and table.history_from))
                 or (table.event_types is not None and "event_type" not in names)
+                or any(rule.when is not None and rule.when not in EVENT_CONDITIONS
+                       for rule in (table.event_types or {}).values())
                 or not table.landing.startswith(f"{ANALYTICS}.landing_snowflake.")
                 or (table.raw and not table.raw.startswith(f"{RESTRICTED}.raw_snowflake."))):
             raise LoadError("CONFIG_INVALID")
@@ -200,6 +232,11 @@ def _id_text(array: pa.ChunkedArray) -> pa.ChunkedArray:
 def _cast(array: pa.ChunkedArray, column: Column) -> pa.ChunkedArray:
     if column.id_type:
         return _id_text(array)
+    if column.transform in CLEANERS:
+        if not (pa.types.is_string(array.type) or pa.types.is_large_string(array.type) or pa.types.is_null(array.type)):
+            raise LoadError("CAST_FAILED")
+        clean = CLEANERS[column.transform]
+        return pa.chunked_array([pa.array([clean(v) for v in array.to_pylist()], pa.string())])
     target = ARROW_TYPES[column.type]
     try:
         if column.type == "TIMESTAMP":
@@ -213,6 +250,63 @@ def _cast(array: pa.ChunkedArray, column: Column) -> pa.ChunkedArray:
         raise
     except (pa.ArrowInvalid, pa.ArrowNotImplementedError, pa.ArrowTypeError):
         raise LoadError("CAST_FAILED") from None
+
+
+# Path segments that are, or are followed by, a personal token: invite, reset,
+# confirmation and referral links, emails, UUIDs, and long opaque or numeric IDs.
+TOKEN_PREFIXES = {
+    "invite", "invites", "invitation", "invitations", "join", "accept", "reset", "reset-password", "reset_password",
+    "password", "passwords", "confirm", "confirmation", "confirmations", "verify", "verification", "token", "tokens",
+    "unsubscribe", "magic", "magic-link", "login-link", "referral", "referrals", "refer", "r", "gift", "gifts",
+    "redeem", "share", "shared", "users", "user", "u", "family", "email",
+}
+UUID = re.compile(r"^[0-9a-fA-F]{8}-?[0-9a-fA-F]{4}-?[0-9a-fA-F]{4}-?[0-9a-fA-F]{4}-?[0-9a-fA-F]{12}$")
+MASK = ":token"
+
+
+def _token_like(segment: str) -> bool:
+    lowered = segment.lower()
+    return ("@" in segment or "%40" in lowered or bool(UUID.match(segment))
+            or (segment.isdigit() and len(segment) >= 6)
+            or (len(segment) >= 16 and any(ch.isdigit() for ch in segment)))
+
+
+def mask_path(value: str | None) -> str | None:
+    """Keep only the path; replace segments that may carry personal tokens with :token."""
+    if value is None:
+        return None
+    path = re.split(r"[?#;]", value.strip(), maxsplit=1)[0]
+    if not path:
+        return None
+    segments = path.split("/")
+    masked = []
+    for i, segment in enumerate(segments):
+        after_prefix = i > 0 and segments[i - 1].lower() in TOKEN_PREFIXES and segment != ""
+        masked.append(MASK if segment and (after_prefix or _token_like(segment)) else segment)
+    return "/".join(masked)
+
+
+def clean_domain(value: str | None) -> str | None:
+    """Lowercase host only; IP literals are dropped (decision 6)."""
+    if value is None:
+        return None
+    host = value.strip().lower().split("/", 1)[0].rsplit("@", 1)[-1]
+    host = host.rsplit(":", 1)[0] if host.count(":") == 1 else host
+    if not host:
+        return None
+    try:
+        ipaddress.ip_address(host.strip("[]"))
+        return None
+    except ValueError:
+        return host
+
+
+def clean_text(value: str | None) -> str | None:
+    text = value.strip() if value is not None else None
+    return text or None
+
+
+CLEANERS = {"text": clean_text, "domain": clean_domain, "url_path": mask_path}
 
 
 def forbidden_text(table: Table, batch: pa.Table) -> str | None:
