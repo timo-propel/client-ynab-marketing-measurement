@@ -57,24 +57,30 @@ Decided by: proposed, Timo with Jason Hill and Haley Cemper. This settles Engine
 
 Included as activities (JOB-006), and outside the attribution spine unless a rule qualifies them:
 
-- Web and app sessions from Amplitude (`STG_AMPLITUDE_EVENTS`): `session_start`, `[Amplitude] Page Viewed` and `[Amplitude] Application Installed`. These are the session-start touchpoints.
-- **Their marketing source is not in the flat columns.** In the last 90 days, none of the 115 candidate event types had `EVENT_UTM_SOURCE` set. Per-user first-touch UTMs in `DIM_USERS` are filled (650,075 of last year's 785,225 users), so v1 touchpoints get their source from there and from the survey. Touchpoint-level UTMs and referrers need the page URL and referrer from `EVENT_PROPERTIES` on `[Amplitude] Page Viewed`. That is open decision 5.
+- **Marketing visits: web page views that carry a source.** `[Amplitude] Page Viewed` holds its UTMs, click IDs and referrer as event properties: `utm_source`, `utm_medium`, `utm_campaign`, `utm_content`, `utm_term`, `gclid`, `fbclid`, `ttclid`, `referrer`, `referring_domain`. Over the 30 days to 18 Dec 2026, 31,373 of 694,181 page views had a UTM and 5,945 had a click ID. 183,471 had a referrer property, internal referrers included. 40% of page views have no user ID, so these include visitors before sign-up.
+- **Sessions are built in dbt**, not loaded (Timo, 18 Dec 2026). A session starts at a page view with a source, by simple rules such as a new source or 30 minutes without activity. JOB-006 writes the rules.
 - Referral redemptions (`FACT_REFERRALS`) and the self-reported source answer.
 - Sign-up steps: `Clicked Sign Up`, `Clicked Create User Account`, `Completed Sign Up`, `Started Trial`. These tie anonymous web visits to the new account.
 - Early onboarding milestones: `Created New Budget` and `Completed Onboarding Checklist`. These are the behaviours YNAB's proposed qualified-lead score would read. `Approved Transaction` is left out: it has 97 million events in 90 days, too many for one milestone. JOB-006 can derive the first approval later if the score needs it.
 - Subscription events from the app: `Purchased Subscription`, `Canceled Subscription`, `Lapsed Apple Subscription`, `Changed Subscription Status`. They may fill the Apple gap per user (see below).
 
-What JOB-004 loads from `STG_AMPLITUDE_EVENTS` for these:
+**`session_start` carries no source of its own.** It has no event properties. Its UTMs are user properties, which Amplitude copies onto every event a user sends, so they can't say which visit brought the user. YNAB's `"UTM Source"` user property held one value per user across all their session starts in the last 30 days (310,576 users with one value, 24 with two). App sign-ups still get their source from the first-touch UTMs in `DIM_USERS` and from the survey.
 
-- **Event types:** the 13 named above. In the last 90 days they add up to about 22 million events a month, mostly `session_start`, against about 19 million events a day for the whole table.
+**YNAB's `EVENT_UTM_SOURCE` column has been empty since June 2025.** YNAB's model reads it from an event property `"UTM Source"`, which YNAB's own website events set: `Viewed Home`, `Viewed Pricing`, `Completed Sign Up` and a few landing pages. Sample days show it filled on 15 May 2025 and empty from 15 June 2025 on. The website most likely moved to Amplitude's own page-view tracking, the Tag Manager SDK JOB-002 found, which uses the `utm_*` keys above.
+
+What JOB-004 loads from `STG_AMPLITUDE_EVENTS`:
+
+- **`[Amplitude] Page Viewed` only where an event property holds a UTM or click ID, or the referring domain is not YNAB's own.** From `EVENT_PROPERTIES` it takes only `utm_source`, `utm_medium`, `utm_campaign`, `utm_content`, `utm_term`, `referring_domain`, `[Amplitude] Page Domain` and `[Amplitude] Page Path`. It never takes the full URL, the full referrer, or the page title. Click IDs load as flags (`has_gclid`, `has_fbclid`, `has_ttclid`), because no ad platform data links to them.
+- **For January to May 2025, YNAB's website events** (`Viewed Home`, `Viewed Pricing`, `Viewed 34 Day Trial`, `Viewed Prospect Landing Page`) where `EVENT_UTM_SOURCE` is set. These cover the months before page views carried UTMs.
+- **The 10 low-volume funnel events above,** in full: about 400,000 events a month.
+- **No `session_start`, `session_end` or `[Amplitude] Application Installed`.** That drops about 20 million events a month.
 - **History from 1 Jan 2025.** The longest lookback is 72 days (D6), and the Apple gap counts start in January 2025.
-- **No advertising IDs.** YNAB has no attribution partner and captures no click IDs.
-- **Nested properties wait on open decision 5.** If approved, only the UTM parameters and the referrer domain are taken from the page URL of `[Amplitude] Page Viewed`, never the full URL. That changes JOB-004's field list.
+- **No advertising IDs.** YNAB has no attribution partner.
 
 Excluded, and why:
 
-- **Email opens and clicks (Braze).** No Braze events have arrived since 2 May 2025. Email-tagged web sessions still count through their UTMs. Email events come back only if YNAB names a current source.
-- **Experiment exposures, transaction events, app opens, `session_end`.** These are high-volume product signals with no marketing intent.
+- **Email opens and clicks (Braze).** No Braze events have arrived since 2 May 2025. Email-tagged web visits still count through their UTMs. Email events come back only if YNAB names a current source.
+- **Experiment exposures, transaction events, app opens, session starts and ends.** These are high-volume product signals that carry no source of their own.
 - **Off-app activities** (live events, workshops, the book, the magazine, Typeform, support). Marketing wants them for a "true fan" view, but none is in Snowflake yet. They are added when YNAB names where each lives (open question to Haley and Reema).
 
 Decided by: proposed, Timo with Reema Al-Zaben.
@@ -147,7 +153,7 @@ Decided by: proposed, Timo with Jason Hill.
 - **D10, re-conversion:** as in the D1 table.
 - **D11, attributability:** standard. A conversion is attributable when a non-fallback rule (steps 1–5) picks its winner. Apple conversions are not affected, because starts are recorded.
 - **D12, cost grain:** ad platforms at campaign × day, from `GOOGLE_ADS_DAILY` and `FACEBOOK_ADS_DAILY`. Spend from January 2027 loads through JOB-010. Event, creator, and affiliate costs at channel × month, from an invoice sheet if YNAB provides one (open question).
-- **D13, normalisation:** rules live in a dbt seed in this repo. Signal precedence is click ID > UTM > referrer > survey. No click IDs are captured today, and event-level UTM columns are empty, so v1 normalises per-user first-touch UTMs. Malformed or missing UTMs keep their raw value and map to `direct`.
+- **D13, normalisation:** rules live in a dbt seed in this repo. Signal precedence is click ID > UTM > referrer > survey. Click IDs exist only as flags on page views. Visits are normalised from page-view UTMs and referrers, and users from their first-touch UTMs. Malformed or missing UTMs keep their raw value and map to `direct`.
 - **D14, winner logic:** a single rule-based winner.
 
 Decided by: proposed, Timo.
