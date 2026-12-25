@@ -108,7 +108,7 @@ sources:
       - name: user_properties
         reason: Nested JSON; needs its own per-path contract before any of it leaves restricted
       - name: event_properties
-        reason: Nested JSON; needs its own per-path contract before any of it leaves restricted
+        reason: Nested JSON; only the paths in derived_fields are read (JOB-003 D2, Timo, 25 Dec 2026)
       - name: group_properties
         reason: Nested JSON; needs its own per-path contract before any of it leaves restricted
       - name: groups
@@ -131,3 +131,18 @@ sources:
         reason: Device fingerprint detail, not needed for measurement
       - name: os_version
         reason: Device fingerprint detail, not needed for measurement
+    # Read from event_properties by exact path, then flattened (JOB-003 D2,
+    # approved by Timo on 25 Dec 2026). Never the full page URL, location,
+    # referrer or title; click IDs only as present or not.
+    derived_fields:
+      - {name: utm_source, from: event_properties, path: utm_source, type: STRING, transform: text}
+      - {name: utm_medium, from: event_properties, path: utm_medium, type: STRING, transform: text}
+      - {name: utm_campaign, from: event_properties, path: utm_campaign, type: STRING, transform: text}
+      - {name: utm_content, from: event_properties, path: utm_content, type: STRING, transform: text}
+      - {name: utm_term, from: event_properties, path: utm_term, type: STRING, transform: text}
+      - {name: referring_domain, from: event_properties, path: referring_domain, type: STRING, transform: domain}
+      - {name: page_domain, from: event_properties, path: "[Amplitude] Page Domain", type: STRING, transform: domain}
+      - {name: page_path, from: event_properties, path: "[Amplitude] Page Path", type: STRING, transform: url_path}
+      - {name: has_gclid, from: event_properties, path: gclid, type: BOOL, transform: present}
+      - {name: has_fbclid, from: event_properties, path: fbclid, type: BOOL, transform: present}
+      - {name: has_ttclid, from: event_properties, path: ttclid, type: BOOL, transform: present}

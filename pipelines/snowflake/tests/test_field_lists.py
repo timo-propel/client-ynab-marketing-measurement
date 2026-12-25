@@ -13,6 +13,7 @@ SCHEMAS = {
         {"name": "EMAIL", "type": "TEXT"},
         {"name": "CREATED_AT", "type": "TIMESTAMP_TZ"},
         {"name": "LAST_SIGN_IN_IP", "type": "TEXT"},
+        {"name": "PROPS", "type": "VARIANT"},
     ]
 }
 VALID = {
@@ -27,6 +28,11 @@ VALID = {
             "dropped_fields": [
                 {"name": "email", "reason": "contact"},
                 {"name": "last_sign_in_ip", "reason": "ip"},
+                {"name": "props", "reason": "nested"},
+            ],
+            "derived_fields": [
+                {"name": "page_path", "from": "props", "path": "[Amplitude] Page Path", "type": "STRING", "transform": "url_path"},
+                {"name": "has_gclid", "from": "props", "path": "gclid", "type": "BOOL", "transform": "present"},
             ],
         }
     ],
@@ -78,6 +84,20 @@ class Validator(unittest.TestCase):
         self.assertTrue(field_lists.problems(changed("id_fields", [{"name": "user_id", "id_type": "user_id"}]), SCHEMAS))
         fl = changed("dropped_fields", [{"name": "email", "reason": ""}, {"name": "last_sign_in_ip", "reason": "ip"}])
         self.assertIn("DB.S.USERS.email: dropped without a reason", field_lists.problems(fl, SCHEMAS))
+
+    def test_derived_fields_read_only_allowed_paths_of_a_dropped_json_column(self):
+        def derived(**field):
+            fl = copy.deepcopy(VALID)
+            fl["sources"][0]["derived_fields"] = [{"name": "x", "from": "props", "path": "utm_source", "type": "STRING",
+                                                   "transform": "text"} | field]
+            return field_lists.problems(fl, SCHEMAS)
+        self.assertEqual(derived(), [])
+        self.assertIn("DB.S.USERS.x: path not allowed", derived(path="[Amplitude] Page URL"))
+        self.assertIn("DB.S.USERS.x: path not allowed", derived(path="referrer"))
+        self.assertIn("DB.S.USERS.x: click IDs load only as present or not", derived(path="fbclid"))
+        self.assertIn("DB.S.USERS.x: must read a dropped JSON column", derived(**{"from": "created_at"}))
+        self.assertIn("DB.S.USERS.x: transform and type don't match", derived(type="BOOL"))
+        self.assertIn("DB.S.USERS.created_at: derived field name is already used", derived(name="created_at"))
 
     def test_unknown_column_fails(self):
         fl = changed("approved_fields", [{"name": "created_at", "type": "TIMESTAMP"}, {"name": "plan", "type": "STRING"}])

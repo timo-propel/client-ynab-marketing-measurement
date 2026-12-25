@@ -1,5 +1,6 @@
 """Loader, sync files and hashing on invented data only."""
 
+import dataclasses
 import json
 import sys
 import unittest
@@ -49,10 +50,10 @@ class Config(unittest.TestCase):
         for name in ("agg_daily_paid_ad_campaigns", "google_ads_daily", "facebook_ads_daily"):
             self.assertTrue(TABLES[name].target.startswith("propel-ynab-analytics.landing_snowflake."), name)
 
-    def test_events_wait_for_job_003(self):
-        self.assertTrue(TABLES["stg_amplitude_events"].skipped)
-        results = loader.run([TABLES["stg_amplitude_events"]], None, None, {})
-        self.assertEqual(results, [{"table": "stg_amplitude_events", "skipped": True}])
+    def test_an_empty_event_list_loads_nothing(self):
+        waiting = dataclasses.replace(TABLES["stg_amplitude_events"], event_types={})
+        self.assertTrue(waiting.skipped)
+        self.assertEqual(loader.run([waiting], None, None, {}), [{"table": "stg_amplitude_events", "skipped": True}])
 
     def test_unknown_table_name_fails(self):
         with self.assertRaises(t.LoadError) as caught:
@@ -78,7 +79,7 @@ class Windows(unittest.TestCase):
             (self.ads, "2026-12-10", "2026-12-18", "WINDOW_INVALID"),  # ends after today
             (self.ads, "2026-12-10", "2026-12-10", "WINDOW_INVALID"),  # empty
             (self.ads, "12/10/2026", None, "WINDOW_INVALID"),
-            (TABLES["stg_amplitude_events"], "2026-10-01", "2026-12-01", "WINDOW_TOO_LONG"),  # over 31 days
+            (dataclasses.replace(self.ads, max_days=31), "2026-10-01", "2026-12-01", "WINDOW_TOO_LONG"),
         ]
         for table, start, end, code in cases:
             with self.subTest(start=start, end=end), self.assertRaises(t.LoadError) as caught:
@@ -141,6 +142,76 @@ class AcceptedShape(unittest.TestCase):
         with self.assertRaises(t.LoadError) as caught:
             t.convert_batch(self.referrals, swapped)
         self.assertEqual(caught.exception.code, "SOURCE_SHAPE_INVALID")
+
+
+class Events(unittest.TestCase):
+    events = TABLES["stg_amplitude_events"]
+    window = t.Window(date(2025, 1, 1), date(2026, 12, 17))
+
+    def test_approved_types_and_their_rules_reach_the_filter(self):
+        self.assertEqual(len(self.events.event_types), 15)
+        sql, params = loader.snowflake_filter(self.events, self.window)
+        index = {value: key for key, value in params.items()}
+        old = index["Viewed Home"]
+        self.assertIn(f'("EVENT_TYPE" = %({old})s AND "EVENT_UTM_SOURCE" IS NOT NULL AND "EVENT_TIME" < '
+                      f'%(u{old[1:]})s::TIMESTAMP_NTZ)', sql)
+        self.assertEqual(params[f"u{old[1:]}"], "2025-06-01")
+        signup = index["Clicked Sign Up"]
+        self.assertIn(f'("EVENT_TYPE" = %({signup})s)', sql)  # funnel events unfiltered
+        page = sql[sql.index(f'"EVENT_TYPE" = %({index["[Amplitude] Page Viewed"]})s'):]
+        self.assertIn("GET(\"EVENT_PROPERTIES\", 'utm_term')", page)
+        self.assertIn("GET(\"EVENT_PROPERTIES\", 'ttclid')", page)
+        self.assertIn("<> 'ynab.com' AND NOT ENDSWITH(", page)
+        self.assertNotIn("session_start", json.dumps(params))
+
+    def test_only_listed_paths_are_selected_and_click_ids_as_booleans(self):
+        sql, _ = loader.snowflake_select(self.events, self.window)
+        select = sql[:sql.index(" FROM ")]
+        self.assertIn("'[Amplitude] Page Path')::STRING AS \"PAGE_PATH\"", select)
+        self.assertIn("IS NOT NULL) AS \"HAS_GCLID\"", select)
+        for path in ("Page URL", "Page Location", "Page Title", "'referrer'", "'gclid')::STRING AS"):
+            self.assertNotIn(path, select)
+        self.assertNotIn('"EVENT_PROPERTIES" AS', select)
+
+    def test_page_paths_lose_tokens_and_keep_site_structure(self):
+        cases = {
+            "/pricing": "/pricing",
+            "/blog/how-to-budget-for-the-holidays": "/blog/how-to-budget-for-the-holidays",
+            "/invite/Xk2p": "/invite/:token",
+            "/users/password/reset?token=abc": "/users/:token/:token",
+            "/referral/BUDGETBOSS": "/referral/:token",
+            "/9b2f6c1e-0a3d-4c55-9f0e-6a1b2c3d4e5f/budget/202612": "/:token/budget/:token",
+            "/welcome/ann.person%40example.com": "/welcome/:token",
+            "/a/AbCdEf0123456789xyz#frag": "/a/:token",
+            "/accounts/12345678": "/accounts/:token",
+            "": None,
+        }
+        for raw, expected in cases.items():
+            with self.subTest(raw=raw):
+                self.assertEqual(t.mask_path(raw), expected)
+
+    def test_domains_are_hosts_and_ip_literals_are_dropped(self):
+        self.assertEqual(t.clean_domain(" Www.Google.com "), "www.google.com")
+        self.assertEqual(t.clean_domain("news.example.org:443"), "news.example.org")
+        self.assertIsNone(t.clean_domain("203.0.113.9"))
+        self.assertIsNone(t.clean_domain("[2001:db8::1]"))
+        self.assertIsNone(t.clean_domain("  "))
+
+    def test_a_page_view_batch_converts_with_masked_path(self):
+        row = {c.name: None for c in self.events.columns} | {
+            "event_type": "[Amplitude] Page Viewed", "event_time": datetime(2026, 12, 1, 8), "utm_source": " google ",
+            "referring_domain": "198.51.100.7", "page_path": "/invite/abc", "has_gclid": True, "user_id": "u-1"}
+        out = t.convert_batch(self.events, snowflake_batch(self.events, [row]))
+        self.assertEqual(out.column("utm_source")[0].as_py(), "google")
+        self.assertIsNone(out.column("referring_domain")[0].as_py())
+        self.assertEqual(out.column("page_path")[0].as_py(), "/invite/:token")
+        self.assertTrue(out.column("has_gclid")[0].as_py())
+
+    def test_an_email_in_a_utm_still_fails_the_run(self):
+        row = {c.name: None for c in self.events.columns} | {"event_time": datetime(2026, 12, 1), "utm_term": "a.b@example.com"}
+        with self.assertRaises(t.LoadError) as caught:
+            t.convert_batch(self.events, snowflake_batch(self.events, [row]))
+        self.assertEqual(caught.exception.code, "EMAIL_LIKE_TEXT")
 
 
 class FakeBucket:
@@ -326,7 +397,8 @@ class Hashing(unittest.TestCase):
 
     def test_aggregate_tables_and_waiting_events_are_not_hashed(self):
         writer = mock.Mock()
-        id_hashing.run([TABLES["google_ads_daily"], TABLES["stg_amplitude_events"]], mock.Mock(), writer, {}, SALT)
+        waiting = dataclasses.replace(TABLES["stg_amplitude_events"], event_types={})
+        id_hashing.run([TABLES["google_ads_daily"], waiting], mock.Mock(), writer, {}, SALT)
         writer.replace.assert_not_called()
 
     def test_short_salt_fails(self):

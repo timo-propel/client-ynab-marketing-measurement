@@ -73,6 +73,32 @@ def _quoted(table: Table) -> str:
     return ".".join(f'"{part}"' for part in table.snowflake_table.split("."))
 
 
+def _json_text(column: str, path: str) -> str:
+    """One key of a JSON column as trimmed text; blank and Amplitude's EMPTY count as unset."""
+    value = f"TRIM(GET(\"{column.upper()}\", '{path}')::STRING)"
+    return f"NULLIF(NULLIF({value}, ''), 'EMPTY')"
+
+
+def _derived(table: Table, name: str) -> str:
+    column = next(c for c in table.columns if c.name == name and c.source)
+    return _json_text(column.source, column.path)
+
+
+def event_condition(table: Table, name: str) -> str:
+    """SQL for a named condition in loads.yml (JOB-003 D2)."""
+    if name == "event_utm_source":
+        return '"EVENT_UTM_SOURCE" IS NOT NULL'
+    if name == "marketing_page_view":
+        # Any UTM or click ID, or a referrer that isn't YNAB itself.
+        marks = [f"{_derived(table, f)} IS NOT NULL"
+                 for f in ("utm_source", "utm_medium", "utm_campaign", "utm_content", "utm_term")]
+        marks += [f"{_json_text('event_properties', key)} IS NOT NULL" for key in ("gclid", "fbclid", "ttclid")]
+        domain = f"LOWER({_derived(table, 'referring_domain')})"
+        marks.append(f"({domain} IS NOT NULL AND {domain} <> 'ynab.com' AND NOT ENDSWITH({domain}, '.ynab.com'))")
+        return "(" + " OR ".join(marks) + ")"
+    raise LoadError("CONFIG_INVALID")
+
+
 def snowflake_filter(table: Table, window: Window) -> tuple[str, dict]:
     clauses, params = [], {}
     if window.start is not None:
@@ -80,15 +106,32 @@ def snowflake_filter(table: Table, window: Window) -> tuple[str, dict]:
         clauses.append(f"{column} >= %(start)s::{cast} AND {column} < %(end)s::{cast}")
         params |= {"start": window.start.isoformat(), "end": window.end.isoformat()}
     if table.event_types:
-        names = [f"e{i}" for i in range(len(table.event_types))]
-        clauses.append('"EVENT_TYPE" IN (' + ", ".join(f"%({n})s" for n in names) + ")")
-        params |= dict(zip(names, table.event_types))
+        rules = []
+        for i, (event_type, rule) in enumerate(sorted(table.event_types.items())):
+            parts = [f'"EVENT_TYPE" = %(e{i})s']
+            params[f"e{i}"] = event_type
+            if rule.when:
+                parts.append(event_condition(table, rule.when))
+            if rule.until:
+                parts.append(f'"{table.date_column.upper()}" < %(u{i})s::TIMESTAMP_NTZ')
+                params[f"u{i}"] = rule.until.isoformat()
+            rules.append("(" + " AND ".join(parts) + ")")
+        clauses.append("(" + " OR ".join(rules) + ")")
     return (" WHERE " + " AND ".join(clauses)) if clauses else "", params
+
+
+def _select_column(table: Table, column) -> str:
+    alias = f'"{column.name.upper()}"'
+    if not column.source:
+        return alias
+    if column.transform == "present":
+        return f"({_json_text(column.source, column.path)} IS NOT NULL) AS {alias}"
+    return f"GET(\"{column.source.upper()}\", '{column.path}')::STRING AS {alias}"
 
 
 def snowflake_select(table: Table, window: Window) -> tuple[str, dict]:
     where, params = snowflake_filter(table, window)
-    columns = ", ".join(f'"{c.name.upper()}"' for c in table.columns)
+    columns = ", ".join(_select_column(table, c) for c in table.columns)
     return f"SELECT {columns} FROM {_quoted(table)}{where}", params
 
 
