@@ -23,7 +23,7 @@ from typing import Iterable, Iterator, Mapping, Protocol, Sequence
 import pyarrow as pa
 import pyarrow.parquet as pq
 
-from tables import (LoadError, Table, Window, arrow_schema, check_schema, convert_batch, count_days,
+from tables import (NULLED_UTMS, LoadError, Table, Window, arrow_schema, check_schema, convert_batch, count_days,
                     forbidden_text, load_tables, resolve_window, select_tables)
 
 SYNC_BUCKET = "propel-ynab-restricted-snowflake-sync"
@@ -34,7 +34,7 @@ QUERY_TAG = "propel-ynab-snowflake-loader"
 class Source(Protocol):
     def schema(self, table: Table) -> Sequence[tuple[str, str]]: ...
     def day_counts(self, table: Table, window: Window) -> dict[str, int]: ...
-    def batches(self, table: Table, window: Window) -> Iterator[pa.Table]: ...
+    def batches(self, table: Table, window: Window, stats: dict[str, int]) -> Iterator[pa.Table]: ...
 
 
 class Writer(Protocol):
@@ -53,8 +53,10 @@ def run(tables: Sequence[Table], source: Source, writer: Writer, windows: Mappin
         columns = source.schema(table)
         check_schema(table, columns)
         expected = source.day_counts(table, window)
-        read = writer.replace(table, table.target, window, source.batches(table, window),
-                              {"snowflake_columns": [list(c) for c in columns], "snowflake_day_counts": expected})
+        stats = {NULLED_UTMS: 0}  # filled while the writer consumes the batches
+        read = writer.replace(table, table.target, window, source.batches(table, window, stats),
+                              {"snowflake_columns": [list(c) for c in columns], "snowflake_day_counts": expected,
+                               "stats": stats})
         days = set(expected) | set(read)
         results.append({
             "table": table.name,
@@ -63,6 +65,7 @@ def run(tables: Sequence[Table], source: Source, writer: Writer, windows: Mappin
             "days": len(read),
             # A changing snapshot can move between the count and the read; a closed window must not.
             "days_not_matching_snowflake": sum(expected.get(d, 0) != read.get(d, 0) for d in days),
+            NULLED_UTMS: stats[NULLED_UTMS],
         })
     return results
 
@@ -189,7 +192,7 @@ class SnowflakeSource:
                 return {row[0]: int(row[1]) for row in cursor.fetchall()}
         return self._call("COUNT", read)
 
-    def batches(self, table: Table, window: Window) -> Iterator[pa.Table]:
+    def batches(self, table: Table, window: Window, stats: dict[str, int]) -> Iterator[pa.Table]:
         cursor = self.connection.cursor()
         try:
             self._call("QUERY", lambda: cursor.execute(*snowflake_select(table, window)))
@@ -198,7 +201,7 @@ class SnowflakeSource:
                 batch = self._call("FETCH", lambda: next(stream, None))
                 if batch is None:
                     return
-                yield convert_batch(table, batch)
+                yield convert_batch(table, batch, stats)
         finally:
             cursor.close()
 
@@ -301,8 +304,13 @@ class FileSource:
     def day_counts(self, table: Table, window: Window) -> dict[str, int]:
         return dict(self.manifest(table).get("snowflake_day_counts") or {})
 
-    def batches(self, table: Table, window: Window) -> Iterator[pa.Table]:
+    def batches(self, table: Table, window: Window, stats: dict[str, int]) -> Iterator[pa.Table]:
         manifest = self.manifest(table)
+        # The runner nulled and counted email-like UTMs; the count travels in the manifest.
+        nulled = (manifest.get("stats") or {}).get(NULLED_UTMS, 0)
+        if not isinstance(nulled, int) or isinstance(nulled, bool) or nulled < 0:
+            raise LoadError("SYNC_MANIFEST_INVALID")
+        stats[NULLED_UTMS] = nulled
         read: dict[str, int] = {}
         for part in manifest.get("parts") or []:
             try:
@@ -338,7 +346,8 @@ def summary(results: Sequence[dict]) -> str:
         window = item["window"]
         span = f" {window['from']}..{window['to']}" if window else " snapshot"
         parts.append(f"{item['table']}{span}: {item['rows']} rows, {item['days']} days, "
-                     f"{item['days_not_matching_snowflake']} days not matching Snowflake")
+                     f"{item['days_not_matching_snowflake']} days not matching Snowflake, "
+                     f"{item[NULLED_UTMS]} email-like UTM values nulled")
     return "; ".join(parts)
 
 
