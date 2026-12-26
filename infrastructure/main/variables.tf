@@ -52,9 +52,9 @@ variable "snowflake_loader_image_digest" {
 }
 
 variable "snowflake_loader_schedule" {
-  description = "Far-future staging cron until the paused route is read back; then the reviewed daily time."
+  description = "Daily at 04:00 UTC, before id-hashing (05:30) and dbt-build (07:00, JOB-006). Paused until JOB-005."
   type        = string
-  default     = "0 0 1 1 *"
+  default     = "0 4 * * *"
 }
 
 variable "snowflake_loader_schedule_enabled" {
@@ -134,7 +134,7 @@ variable "id_hash_salt_version" {
 }
 
 variable "id_hashing_schedule" {
-  description = "Far-future staging cron until the paused route is read back; then a time after the loader."
+  description = "Far-future staging cron until the route (created once the salt exists) is read back paused; then 30 5 * * *, after the loader (04:00) and before dbt-build (07:00)."
   type        = string
   default     = "0 0 1 1 *"
 }
