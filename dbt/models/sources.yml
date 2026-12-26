@@ -6,7 +6,10 @@ sources:
   - name: landing_snowflake
     database: propel-ynab-analytics
     schema: landing_snowflake
-    description: YNAB's Snowflake tables (JOB-004). The ad spend tables hold no person IDs and load unhashed.
+    description: >
+      YNAB's Snowflake tables (JOB-004), loaded by snowflake-loader. Person-level tables are
+      hashed by id-hashing before they land here; the ad spend tables hold no person IDs and load
+      unhashed. Columns are the approved field lists in pipelines/snowflake/field_lists/.
     tables:
       - name: agg_daily_paid_ad_campaigns
         description: YNAB's own model combining Google Ads and Meta spend in USD per campaign and day.
@@ -14,3 +17,13 @@ sources:
         description: Fivetran's Google Ads campaign stats per day, cost in micros of the account currency.
       - name: facebook_ads_daily
         description: Fivetran's Meta (Facebook Ads) campaign stats per day, spend in the account currency.
+      - name: dim_users
+        description: YNAB's ANALYTICS_CORE.DIM_USERS, one row per user, deleted users included. Daily snapshot.
+      - name: subscriptions
+        description: ARTIE.PUBLIC.SUBSCRIPTIONS, one row per subscription (web, Apple, Google, gift, group). Daily snapshot.
+      - name: stg_amplitude_events
+        description: >
+          YNAB's ANALYTICS_STAGING.STG_AMPLITUDE_EVENTS, only the event types JOB-003's D2 approved
+          (pipelines/snowflake/loads.yml), from 1 Jan 2025, with eight event_properties paths flattened.
+      - name: fact_referrals
+        description: YNAB's ANALYTICS_MARKETING.FACT_REFERRALS, one row per referral. Daily snapshot.

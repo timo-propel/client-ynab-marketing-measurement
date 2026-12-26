@@ -1,0 +1,184 @@
+version: 2
+
+x-id: &id {semantic_type: identifier, contains_pii: false}
+x-cat: &cat {semantic_type: categorical, contains_pii: false}
+x-num: &num {semantic_type: numeric, contains_pii: false}
+x-ts: &ts {semantic_type: timestamp, contains_pii: false}
+x-text: &text {semantic_type: text, contains_pii: false}
+
+# The activity_stream macro's columns: Activity Schema v2 plus _source_ lineage.
+x-activity-columns: &activity_columns
+  - name: activity_id
+    description: "Stable key: MD5 of the activity and its source record."
+    config: {meta: *id}
+    data_tests: [unique, not_null]
+  - name: ts
+    description: "When it happened, UTC; feature_json's ts_precision and ts_source say how exact it is."
+    config: {meta: *ts}
+    data_tests: [not_null]
+  - name: activity
+    description: "The activity name: the model name after act_user__."
+    config: {meta: *cat}
+    data_tests: [not_null, activity_matches_model_name]
+  - name: customer
+    description: "Hashed YNAB user ID (dim_users.customer); NULL for Amplitude activity before sign-up."
+    config: {meta: *id}
+    data_tests:
+      - not_null:
+          config: {where: anonymous_customer_id is null}
+      - relationships:
+          arguments: {to: ref('dim_users'), field: customer}
+          # Amplitude can name a user the latest DIM_USERS snapshot doesn't have yet.
+          config: {severity: warn}
+  - name: anonymous_customer_id
+    description: "amplitude_<hashed Amplitude ID> for Amplitude activity and trial_started (the link JOB-007 resolves); NULL otherwise."
+    config: {meta: *id}
+  - name: feature_json
+    description: "JSON string of what the activity sets, never free text beyond the survey answer; keys per activity in meta.feature_json."
+    config: {meta: *text}
+    data_tests: [not_null]
+  - name: revenue_impact
+    description: "Always NULL: amounts are in mixed currencies and not on every platform."
+    config: {meta: *num}
+  - name: link
+    description: "Always NULL."
+    config: {meta: *text}
+  - name: activity_occurrence
+    description: "Nth time this customer (or anonymous ID while unresolved) did this activity, by ts."
+    config: {meta: *num}
+    data_tests: [not_null]
+  - name: activity_repeated_at
+    description: "ts of the same customer's next activity of this kind; NULL for the last."
+    config: {meta: *ts}
+  - name: _source_table
+    description: "The landing table the activity comes from."
+    config: {meta: *cat}
+    data_tests: [not_null]
+  - name: _source_record_id
+    description: "Key of the source row: user, subscription, referral or event ID."
+    config: {meta: *id}
+    data_tests: [not_null]
+
+models:
+  - name: act_user__trial_started
+    description: >
+      Trial started (D1 conversion, once per user): account creation, since every new account starts YNAB's free trial. Deleted users included. anonymous_customer_id is the user's amplitude_<id>, the bridge to pre-signup visits. Features: signup_source.
+    config: {meta: {feature_json: {signup_source: string, ts_precision: string, ts_source: string}}}
+    columns: *activity_columns
+  - name: act_user__subscription_started
+    description: >
+      Paid subscription started (D1 main conversion): the user's first paid row on web, Apple or Google, and each reactivation after a lapse of more than subscription_lapse_grace_days (dim_subscriptions). Gift, group and store-trial rows don't count. Apple reactivations since January 2026 are undercounted (Apple gap); first starts are not. Features: platform, plan_code, is_reactivation, days_since_trial_start, within_trial_window (start within 42 days of the trial start).
+    config: {meta: {feature_json: {platform: string, plan_code: string, is_reactivation: boolean, days_since_trial_start: number, within_trial_window: boolean, ts_precision: string, ts_source: string}}}
+    columns: *activity_columns
+  - name: act_user__subscription_renewed
+    description: >
+      Paid renewal observed (D1, reporting only): a paid row that begins while an earlier one still covers it (renewal_evidence new_row: Apple's next period, a plan or platform change), or a web or Google row's latest period (current_period; earlier periods of the row aren't kept). Features: platform, plan_code, renewal_evidence.
+    config: {meta: {feature_json: {platform: string, plan_code: string, renewal_evidence: string, ts_precision: string, ts_source: string}}}
+    columns: *activity_columns
+  - name: act_user__source_reported
+    description: >
+      "How did you hear about us" answer (D7): synthetic, one second before the trial start (ts_source before_conversion). Incomplete before September 2025. Features: answer.
+    config: {meta: {feature_json: {answer: string, ts_precision: string, ts_source: string}}}
+    columns: *activity_columns
+  - name: act_user__referral_redeemed
+    description: >
+      Referral (D2): the referred user joined through YNAB's referral programme. Deleted referrals left out. Features: status, referrer_user_id (hashed).
+    config: {meta: {feature_json: {status: string, referrer_user_id: string, ts_precision: string, ts_source: string}}}
+    columns: *activity_columns
+  - name: act_user__web_session_started
+    description: >
+      Marketing session started (D2), built from marketing page views: a new session at a visitor's first page view, a new Amplitude session, 30 minutes since the previous marketing page view, or a new source. customer is NULL before sign-up; anonymous_customer_id is amplitude_<id>. Features: landing_event_type, platform, landing_page_domain, landing_page_path, the five UTMs, referring_domain (outside ynab.com only), has_gclid, has_fbclid, has_ttclid, source_signal (click_id, utm, referrer), page_view_count.
+    config: {meta: {feature_json: {landing_event_type: string, platform: string, landing_page_domain: string, landing_page_path: string, utm_source: string, utm_medium: string, utm_campaign: string, utm_content: string, utm_term: string, referring_domain: string, has_gclid: boolean, has_fbclid: boolean, has_ttclid: boolean, source_signal: string, page_view_count: number, ts_precision: string, ts_source: string}}}
+    columns: *activity_columns
+  - name: act_user__web_page_viewed
+    description: >
+      Marketing page view (D2): a web page view with a UTM, click ID or outside referrer, or YNAB's old website events with a UTM source (to May 2025). Journey evidence; sessions are the touchpoints. Features: event_type, platform, page_domain, page_path, the five UTMs, referring_domain, has_gclid, has_fbclid, has_ttclid, source_signal.
+    config: {meta: {feature_json: {event_type: string, platform: string, page_domain: string, page_path: string, utm_source: string, utm_medium: string, utm_campaign: string, utm_content: string, utm_term: string, referring_domain: string, has_gclid: boolean, has_fbclid: boolean, has_ttclid: boolean, source_signal: string, ts_precision: string, ts_source: string}}}
+    columns: *activity_columns
+  - name: act_user__sign_up_clicked
+    description: >
+      Amplitude "Clicked Sign Up" (D2 sign-up step); mostly visitors without a user ID yet. anonymous_customer_id is amplitude_<id>. Features: platform.
+    config: {meta: {feature_json: {platform: string, ts_precision: string, ts_source: string}}}
+    columns: *activity_columns
+  - name: act_user__create_account_clicked
+    description: >
+      Amplitude "Clicked Create User Account" (D2 sign-up step). anonymous_customer_id is amplitude_<id>. Features: platform.
+    config: {meta: {feature_json: {platform: string, ts_precision: string, ts_source: string}}}
+    columns: *activity_columns
+  - name: act_user__sign_up_completed
+    description: >
+      Amplitude "Completed Sign Up" (D2 sign-up step): ties the visitor to the new account. anonymous_customer_id is amplitude_<id>. Features: platform.
+    config: {meta: {feature_json: {platform: string, ts_precision: string, ts_source: string}}}
+    columns: *activity_columns
+  - name: act_user__app_trial_started
+    description: >
+      Amplitude "Started Trial" as the app reports it (D2). Not the conversion: trial_started comes from account creation. anonymous_customer_id is amplitude_<id>. Features: platform.
+    config: {meta: {feature_json: {platform: string, ts_precision: string, ts_source: string}}}
+    columns: *activity_columns
+  - name: act_user__budget_created
+    description: >
+      Amplitude "Created New Budget" (D2 onboarding milestone). anonymous_customer_id is amplitude_<id>. Features: platform.
+    config: {meta: {feature_json: {platform: string, ts_precision: string, ts_source: string}}}
+    columns: *activity_columns
+  - name: act_user__onboarding_checklist_completed
+    description: >
+      Amplitude "Completed Onboarding Checklist" (D2 onboarding milestone). anonymous_customer_id is amplitude_<id>. Features: platform.
+    config: {meta: {feature_json: {platform: string, ts_precision: string, ts_source: string}}}
+    columns: *activity_columns
+  - name: act_user__app_subscription_purchased
+    description: >
+      Amplitude "Purchased Subscription" as the app reports it (D2). Not the conversion: subscription_started comes from billing rows. anonymous_customer_id is amplitude_<id>. Features: platform.
+    config: {meta: {feature_json: {platform: string, ts_precision: string, ts_source: string}}}
+    columns: *activity_columns
+  - name: act_user__app_subscription_canceled
+    description: >
+      Amplitude "Canceled Subscription" as the app reports it (D2), all platforms. Not a conversion (D1); a per-user lead for the Apple gap. anonymous_customer_id is amplitude_<id>. Features: platform.
+    config: {meta: {feature_json: {platform: string, ts_precision: string, ts_source: string}}}
+    columns: *activity_columns
+  - name: act_user__app_apple_subscription_lapsed
+    description: >
+      Amplitude "Lapsed Apple Subscription" as the app reports it (D2). Not a conversion (D1); a per-user lead for the Apple gap. anonymous_customer_id is amplitude_<id>. Features: platform.
+    config: {meta: {feature_json: {platform: string, ts_precision: string, ts_source: string}}}
+    columns: *activity_columns
+  - name: act_user__app_subscription_status_changed
+    description: >
+      Amplitude "Changed Subscription Status" as the app reports it (D2). anonymous_customer_id is amplitude_<id>. Features: platform.
+    config: {meta: {feature_json: {platform: string, ts_precision: string, ts_source: string}}}
+    columns: *activity_columns
+  - name: user_stream
+    description: >
+      Every act_user__ model unioned (activity_models var): one user-anchored history on Activity
+      Schema v2 that attribution and reporting read. Conversions are its trial_started and
+      subscription_started rows.
+    columns:
+      - name: activity_id
+        data_tests: [unique, not_null]
+      - name: activity
+        data_tests: [not_null]
+
+unit_tests:
+  - name: act_user__web_session_started_rules
+    description: >
+      A new session starts at a visitor's first marketing page view, on a new source, on a new
+      Amplitude session, and after 30 minutes without one; the old website events count with their
+      event_utm_source; funnel events don't start sessions.
+    model: act_user__web_session_started
+    given:
+      - input: ref('stg_snowflake__amplitude_events')
+        rows:
+          - {event_id: e1, event_type: '[Amplitude] Page Viewed', event_at: '2026-03-01 10:00:00', amplitude_id: v1, amplitude_session_id: 100, utm_source: google, has_external_referrer: false}
+          - {event_id: e2, event_type: '[Amplitude] Page Viewed', event_at: '2026-03-01 10:10:00', amplitude_id: v1, amplitude_session_id: 100, utm_source: google, has_external_referrer: false}
+          - {event_id: e3, event_type: '[Amplitude] Page Viewed', event_at: '2026-03-01 10:15:00', amplitude_id: v1, amplitude_session_id: 100, utm_source: newsletter, has_external_referrer: false}
+          - {event_id: e4, event_type: '[Amplitude] Page Viewed', event_at: '2026-03-01 11:00:00', amplitude_id: v1, amplitude_session_id: 200, utm_source: newsletter, has_external_referrer: false}
+          - {event_id: s1, event_type: Completed Sign Up, event_at: '2026-03-01 11:05:00', amplitude_id: v1, amplitude_session_id: 200, has_external_referrer: false}
+          - {event_id: e5, event_type: '[Amplitude] Page Viewed', event_at: '2026-03-01 12:00:00', amplitude_id: v1, amplitude_session_id: null, utm_source: newsletter, has_external_referrer: false}
+          - {event_id: e6, event_type: '[Amplitude] Page Viewed', event_at: '2026-03-01 12:40:00', amplitude_id: v1, amplitude_session_id: null, utm_source: newsletter, has_external_referrer: false}
+          - {event_id: e7, event_type: Viewed Home, event_at: '2025-03-01 09:00:00', amplitude_id: v2, amplitude_session_id: 300, event_utm_source: facebook, has_external_referrer: false}
+    expect:
+      rows:
+        - {_source_record_id: e1, anonymous_customer_id: amplitude_v1, activity_occurrence: 1}
+        - {_source_record_id: e3, anonymous_customer_id: amplitude_v1, activity_occurrence: 2}
+        - {_source_record_id: e4, anonymous_customer_id: amplitude_v1, activity_occurrence: 3}
+        - {_source_record_id: e5, anonymous_customer_id: amplitude_v1, activity_occurrence: 4}
+        - {_source_record_id: e6, anonymous_customer_id: amplitude_v1, activity_occurrence: 5}
+        - {_source_record_id: e7, anonymous_customer_id: amplitude_v2, activity_occurrence: 1}

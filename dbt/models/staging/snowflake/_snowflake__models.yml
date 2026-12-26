@@ -24,3 +24,126 @@ models:
         tests: [not_null]
       - name: campaign_id
         tests: [not_null]
+  - name: stg_snowflake__users
+    description: >
+      YNAB users from DIM_USERS, deleted users included, one row per user. IDs are salted hashes.
+      Blank text and Amplitude placeholders are NULL.
+    columns:
+      - name: user_id
+        description: Hashed YNAB user ID (app_user_id), the person key.
+        data_tests: [unique, not_null]
+      - name: amplitude_id
+        description: Hashed Amplitude ID of the user, which links Amplitude events.
+      - name: family_id
+        description: Hashed family group ID, kept for a later household entity.
+      - name: created_at
+        description: Account creation, which is also the start of YNAB's free trial (D1).
+        data_tests: [not_null]
+      - name: signup_source
+        description: Where the account was created (web, iOS, Android, ...), as YNAB records it.
+      - name: initial_utm_source
+        description: First-touch UTM source from Amplitude user properties.
+      - name: self_reported_source
+        description: The "how did you hear about us" answer.
+      - name: marketing_attribution_source
+        description: YNAB's own attribution result, one value per user.
+      - name: first_subscribed_at
+        description: YNAB's first paid subscription time for the user.
+  - name: stg_snowflake__subscriptions
+    description: >
+      Subscription rows from YNAB's app database, without rows Artie marks deleted. Web and Google
+      keep one row per subscription and renew it in place; Apple writes one row per billing period.
+    columns:
+      - name: subscription_id
+        description: Hashed subscription ID.
+        data_tests: [unique, not_null]
+      - name: user_id
+        description: Hashed YNAB user ID.
+        data_tests:
+          - not_null:
+              config: {severity: warn}
+      - name: source
+        description: ynab (web, Recurly), apple, google, group_user, or gift.
+        data_tests: [not_null]
+      - name: type
+        description: paid or trial for store rows; NULL for web and for Apple rows from 2017-2019.
+      - name: status_code
+        description: >
+          YNAB's numeric status, not decoded. Observed on 18 Dec 2026: 1 open with no end date,
+          2 end date in the future, 3 end date passed; 0, 4 and 5 are rare.
+      - name: platform
+        description: web, apple, google, group or other (gift and anything new).
+        data_tests:
+          - accepted_values:
+              arguments: {values: ['web', 'apple', 'google', 'group', 'other']}
+      - name: is_paid_subscription
+        description: True for web, Apple paid and Google paid rows (D1); false for gift, group and store trials.
+        data_tests: [not_null]
+      - name: started_at
+        description: activated_at, else created_at. For Apple, when the billing period began.
+      - name: expires_at
+        description: >
+          When access ends. Open web and Google rows have none while they renew; Apple rows created
+          since January 2026 mostly have none (the Apple cancellation gap).
+      - name: canceled_at
+        description: Recorded cancellation; web and Google only. No Apple row has ever had one.
+  - name: stg_snowflake__amplitude_events
+    description: >
+      Amplitude events of the types D2 approved, from 1 Jan 2025. 40% of page views have no user
+      ID: they are visitors before sign-up, linked later through amplitude_id (JOB-007).
+    columns:
+      - name: event_id
+        description: YNAB's event key.
+        data_tests: [unique, not_null]
+      - name: event_type
+        description: Amplitude event name, such as "[Amplitude] Page Viewed" or "Completed Sign Up".
+        data_tests:
+          - not_null
+          - accepted_values:
+              arguments:
+                values:
+                  - '[Amplitude] Page Viewed'
+                  - Viewed Home
+                  - Viewed Pricing
+                  - Viewed 34 Day Trial
+                  - Viewed Prospect Landing Page
+                  - Clicked Sign Up
+                  - Clicked Create User Account
+                  - Completed Sign Up
+                  - Started Trial
+                  - Created New Budget
+                  - Completed Onboarding Checklist
+                  - Purchased Subscription
+                  - Canceled Subscription
+                  - Lapsed Apple Subscription
+                  - Changed Subscription Status
+      - name: event_at
+        description: Event time, UTC.
+        data_tests: [not_null]
+      - name: user_id
+        description: Hashed YNAB user ID; NULL before sign-up.
+      - name: amplitude_id
+        description: Hashed Amplitude ID, the visitor key before sign-up.
+      - name: device_id
+        description: Hashed Amplitude device ID.
+      - name: amplitude_session_id
+        description: Amplitude's session start (epoch milliseconds); NULL outside a session.
+      - name: platform
+        description: iOS, Web, Android or NULL.
+      - name: has_external_referrer
+        description: True when referring_domain is set and is not ynab.com or a subdomain (D8).
+        data_tests: [not_null]
+  - name: stg_snowflake__referrals
+    description: Referrals in YNAB's referral programme, one row per referral.
+    columns:
+      - name: referral_id
+        description: YNAB's referral key.
+        data_tests: [unique, not_null]
+      - name: referee_user_id
+        description: Hashed user ID of the person who was referred.
+      - name: referrer_user_id
+        description: Hashed user ID of the person who referred them.
+      - name: recorded_at
+        description: When the referral was recorded.
+      - name: status
+        description: YNAB's referral status, lowercased.
