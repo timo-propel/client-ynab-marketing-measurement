@@ -63,6 +63,11 @@ locals {
       display_name = "YNAB dbt job"
       description  = "Builds analytics models from approved analytics datasets."
     }
+    data-checks = {
+      account_id   = "data-checks"
+      display_name = "YNAB data checks"
+      description  = "Reads analytics table metadata and the newest spend day for the data checks."
+    }
     snowflake-loader = {
       account_id   = "snowflake-loader"
       display_name = "YNAB Snowflake loader"
@@ -89,7 +94,7 @@ locals {
         key == "analytics:landing_snowflake" ? [local.snowflake_loader, local.id_hashing] : [],
       )
       dataViewer = concat(
-        item.project_key == "analytics" ? [local.analytics_agent] : [],
+        item.project_key == "analytics" ? [local.analytics_agent, google_service_account.jobs["data-checks"].member] : [],
         key == "restricted:raw_snowflake" ? [local.id_hashing] : [],
         item.project_key == "analytics" && startswith(item.dataset_id, "landing_") ? [google_service_account.jobs["dbt"].member] : [],
       )
@@ -139,6 +144,7 @@ resource "google_project_iam_member" "bigquery_job_users" {
     id-hashing       = { project = "restricted", member = local.id_hashing }
     snowflake-loader = { project = "restricted", member = google_service_account.jobs["snowflake-loader"].member }
     dbt              = { project = "analytics", member = google_service_account.jobs["dbt"].member }
+    data-checks      = { project = "analytics", member = google_service_account.jobs["data-checks"].member }
     analytics-agent  = { project = "analytics", member = local.analytics_agent }
   }
 

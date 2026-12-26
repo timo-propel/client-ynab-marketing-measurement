@@ -7,7 +7,7 @@ on:
         description: Job image to build (jobs/<job>/Dockerfile, built from the repository root)
         required: true
         type: choice
-        options: [snowflake-loader, id-hashing]
+        options: [snowflake-loader, id-hashing, dbt-build, data-checks]
 
 permissions:
   contents: read
