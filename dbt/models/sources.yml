@@ -2,4 +2,15 @@ version: 2
 
 # Landing datasets are added here with each source loader. Every identifier in
 # them is hashed by the id-hashing job before dbt reads it.
-sources: []
+sources:
+  - name: landing_snowflake
+    database: propel-ynab-analytics
+    schema: landing_snowflake
+    description: YNAB's Snowflake tables (JOB-004). The ad spend tables hold no person IDs and load unhashed.
+    tables:
+      - name: agg_daily_paid_ad_campaigns
+        description: YNAB's own model combining Google Ads and Meta spend in USD per campaign and day.
+      - name: google_ads_daily
+        description: Fivetran's Google Ads campaign stats per day, cost in micros of the account currency.
+      - name: facebook_ads_daily
+        description: Fivetran's Meta (Facebook Ads) campaign stats per day, spend in the account currency.
