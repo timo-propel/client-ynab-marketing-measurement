@@ -9,6 +9,34 @@ macro-paths: ["macros"]
 test-paths: ["tests"]
 clean-targets: ["target", "dbt_packages"]
 
+vars:
+  # Every act_user__ model, one per activity; user_stream unions them (JOB-006).
+  activity_models:
+    - act_user__trial_started
+    - act_user__subscription_started
+    - act_user__subscription_renewed
+    - act_user__source_reported
+    - act_user__referral_redeemed
+    - act_user__web_session_started
+    - act_user__web_page_viewed
+    - act_user__sign_up_clicked
+    - act_user__create_account_clicked
+    - act_user__sign_up_completed
+    - act_user__app_trial_started
+    - act_user__budget_created
+    - act_user__onboarding_checklist_completed
+    - act_user__app_subscription_purchased
+    - act_user__app_subscription_canceled
+    - act_user__app_apple_subscription_lapsed
+    - act_user__app_subscription_status_changed
+  # YNAB's agreed trial conversion window (D1, glossary).
+  trial_conversion_window_days: 42
+  # A paid row that begins more than this many days after every earlier paid
+  # row of the user ended is a reactivation, not a renewal (D1; JOB-006).
+  subscription_lapse_grace_days: 3
+  # A gap this long between a visitor's marketing page views starts a new session (D2).
+  web_session_timeout_minutes: 30
+
 models:
   ynab:
     staging:

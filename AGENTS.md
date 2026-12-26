@@ -19,6 +19,20 @@ Propel's skills and principles come from the `propel-library` MCP (`list_skills`
 - Changing `infrastructure/bootstrap` (Timo applies it).
 - Anything leaving Propel's projects, and changing a decision in `docs/decisions.md`.
 
+## dbt conventions
+
+Folders and names follow Prosper's dbt conventions, so both clients read the same (JOB-006). Where the `dbt-modelling` skill differs, this table wins.
+
+| Folder | Builds into | Names | Holds |
+|---|---|---|---|
+| `models/staging/<source>/` | `staging`, views | `stg_<source>__<entity>` | Casts and renames of one declared source |
+| `models/activities/` | `core`, tables | `act_user__<activity>`, `user_stream` | Activity Schema v2 activities from the `activity_stream` macro, and their union |
+| `models/core/` | `core`, tables | `dim_<entity>` | Entities |
+| `models/touchpoint/` | `core`, tables | `touchpoint_spine`, `touchpoints`, `touchpoint_<what it adds>` | Touchpoints and their channel classification (JOB-008) |
+| `models/reporting/` | `reporting`, tables | `<subject>_<grain>`, no `analytics_` prefix | Reporting models for an approved need |
+
+Schema YAML is one shared file per folder (`_<folder>__models.yml`, `_activities.yml`). Every `act_user__` model lists its `feature_json` keys in `meta.feature_json`. dbt unit tests need built upstream relations, so they run in `dbt build` on the scheduled route, not from orbs.
+
 ## Rules
 
 - Never print or commit secret values, raw emails, raw IDs or row data, from Snowflake or anywhere else. Snowflake credentials come only from Amp secrets (orbs) or Secret Manager (jobs); never ask for them in a thread.

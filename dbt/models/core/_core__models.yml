@@ -1,0 +1,100 @@
+version: 2
+
+models:
+  - name: dim_users
+    description: >
+      YNAB users, deleted users included, one row per user: keys and attributes fixed at sign-up.
+      What changes later is an activity in user_stream.
+    columns:
+      - name: customer
+        description: Hashed YNAB user ID, the customer of every user_stream row.
+        data_tests: [unique, not_null]
+      - name: amplitude_id
+        description: Hashed Amplitude ID; links pre-signup Amplitude activity (anonymous_customer_id amplitude_<id>).
+      - name: family_id
+        description: Hashed family group ID, for a later household entity (no account entity in v1).
+      - name: trial_started_at
+        description: Account creation, the trial start (D1).
+        data_tests: [not_null]
+      - name: signup_source
+        description: Where the account was created, as YNAB records it.
+      - name: initial_utm_source
+        description: First-touch UTM source (D13 normalises users from these).
+      - name: initial_utm_medium
+        description: First-touch UTM medium.
+      - name: initial_utm_campaign
+        description: First-touch UTM campaign; rarely set.
+      - name: self_reported_source
+        description: The "how did you hear about us" answer; incomplete before September 2025 (D7).
+      - name: marketing_attribution_source
+        description: YNAB's own attribution result, kept to compare with ynab_legacy (D9).
+      - name: is_family_signup
+        description: The account was created through a family invite.
+      - name: ynab_first_subscribed_at
+        description: YNAB's own first paid subscription time; the AC3 comparison reads it.
+  - name: dim_subscriptions
+    description: >
+      One row per subscription row (web and Google: a subscription; Apple: a billing period), with
+      period_kind saying what a paid row means for its user. subscription_started and
+      subscription_renewed read it.
+    columns:
+      - name: subscription_id
+        description: Hashed subscription ID.
+        data_tests: [unique, not_null]
+      - name: customer
+        description: Hashed YNAB user ID.
+      - name: platform
+        description: web, apple, google, group or other.
+      - name: is_paid_subscription
+        description: Web, Apple paid and Google paid (D1).
+      - name: period_kind
+        description: >
+          first_start, reactivation or continuation for paid rows with a user; NULL otherwise.
+          A reactivation begins more than subscription_lapse_grace_days (3) after every earlier paid
+          row of the user ended. A row without an end date covers everything after it, so Apple
+          reactivations since January 2026 are undercounted.
+        data_tests:
+          - accepted_values:
+              arguments: {values: ['first_start', 'reactivation', 'continuation']}
+      - name: started_at
+        description: activated_at, else created_at.
+      - name: previous_period_ended_at
+        description: For a paid row, the latest end of the user's earlier paid rows; NULL when there is none or one is still open.
+
+unit_tests:
+  - name: dim_subscriptions_period_kinds
+    description: >
+      Each D1 case: a first start, an Apple renewal row within the grace, a lapse longer than the
+      grace that reactivates, a platform switch while still covered, an open Apple row that hides a
+      later return, and gift, store-trial, group and future-dated rows that never count.
+    model: dim_subscriptions
+    given:
+      - input: ref('stg_snowflake__subscriptions')
+        rows:
+          # u1: Apple period, renewal 1 day after it ended (within grace), then a 20-day lapse and a return.
+          - {subscription_id: a1, user_id: u1, platform: apple, source: apple, type: paid, is_paid_subscription: true, started_at: '2025-01-01 00:00:00', expires_at: '2025-02-01 00:00:00'}
+          - {subscription_id: a2, user_id: u1, platform: apple, source: apple, type: paid, is_paid_subscription: true, started_at: '2025-02-02 00:00:00', expires_at: '2025-03-02 00:00:00'}
+          - {subscription_id: a3, user_id: u1, platform: apple, source: apple, type: paid, is_paid_subscription: true, started_at: '2025-03-22 00:00:00', expires_at: '2025-04-22 00:00:00'}
+          # u2: a store trial (not paid), web during the trial, Apple while web is still open.
+          - {subscription_id: t1, user_id: u2, platform: apple, source: apple, type: trial, is_paid_subscription: false, started_at: '2025-01-01 00:00:00', expires_at: '2025-01-08 00:00:00'}
+          - {subscription_id: w1, user_id: u2, platform: web, source: ynab, type: null, is_paid_subscription: true, started_at: '2025-01-05 00:00:00', expires_at: null}
+          - {subscription_id: a4, user_id: u2, platform: apple, source: apple, type: paid, is_paid_subscription: true, started_at: '2025-06-01 00:00:00', expires_at: '2025-07-01 00:00:00'}
+          # u3: an Apple row without an end date (2026), then a row months later.
+          - {subscription_id: a5, user_id: u3, platform: apple, source: apple, type: paid, is_paid_subscription: true, started_at: '2026-01-10 00:00:00', expires_at: null}
+          - {subscription_id: a6, user_id: u3, platform: apple, source: apple, type: paid, is_paid_subscription: true, started_at: '2026-09-10 00:00:00', expires_at: null}
+          # u4: gift and group rows only, and a row dated 2123 that is dropped.
+          - {subscription_id: g1, user_id: u4, platform: other, source: gift, type: null, is_paid_subscription: false, started_at: '2025-01-01 00:00:00', expires_at: '2026-01-01 00:00:00'}
+          - {subscription_id: g2, user_id: u4, platform: group, source: group_user, type: paid, is_paid_subscription: false, started_at: '2025-02-01 00:00:00', expires_at: null}
+          - {subscription_id: f1, user_id: u4, platform: web, source: ynab, type: null, is_paid_subscription: true, started_at: '2123-01-01 00:00:00', expires_at: null}
+    expect:
+      rows:
+        - {subscription_id: a1, period_kind: first_start, previous_period_ended_at: null}
+        - {subscription_id: a2, period_kind: continuation, previous_period_ended_at: '2025-02-01 00:00:00'}
+        - {subscription_id: a3, period_kind: reactivation, previous_period_ended_at: '2025-03-02 00:00:00'}
+        - {subscription_id: t1, period_kind: null, previous_period_ended_at: null}
+        - {subscription_id: w1, period_kind: first_start, previous_period_ended_at: null}
+        - {subscription_id: a4, period_kind: continuation, previous_period_ended_at: null}
+        - {subscription_id: a5, period_kind: first_start, previous_period_ended_at: null}
+        - {subscription_id: a6, period_kind: continuation, previous_period_ended_at: null}
+        - {subscription_id: g1, period_kind: null, previous_period_ended_at: null}
+        - {subscription_id: g2, period_kind: null, previous_period_ended_at: null}
