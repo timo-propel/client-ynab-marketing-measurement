@@ -33,7 +33,7 @@ variable "hello_schedule" {
 variable "hello_schedule_enabled" {
   description = "Keep false until Timo approves one natural run."
   type        = bool
-  default     = true
+  default     = false
 }
 
 variable "snowflake_loader_image_digest" {
