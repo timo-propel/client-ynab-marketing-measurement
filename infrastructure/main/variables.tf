@@ -161,9 +161,9 @@ variable "dbt_build_image_digest" {
 }
 
 variable "dbt_build_schedule" {
-  description = "Far-future staging cron until the paused route is read back; then a time after id-hashing."
+  description = "Daily at 07:00 UTC, after the loader and id-hashing (their daily times are still to be set, before 07:00). Timo approved on 26 Dec 2026 (JOB-006)."
   type        = string
-  default     = "0 0 1 1 *"
+  default     = "0 7 * * *"
 }
 
 variable "dbt_build_schedule_enabled" {
