@@ -2,7 +2,7 @@ import importlib.util
 import sys
 import tempfile
 import unittest
-from datetime import datetime, timedelta, timezone
+from datetime import date, datetime, timedelta, timezone
 from pathlib import Path
 
 HERE = Path(__file__).parents[1]
@@ -43,11 +43,30 @@ def load(text=CONFIG):
 
 
 class FakeMetadata:
-    def __init__(self, tables):
+    def __init__(self, tables, newest=None):
         self.tables = tables
+        self.newest_days = newest or {}
 
     def get(self, table):
         return self.tables.get(table)
+
+    def newest(self, table, column):
+        return self.newest_days.get((table, column))
+
+
+SPEND = """
+version: 1
+workloads:
+  loader: {project: p, region: us-east4, kind: workflows, name: loader-workflow}
+tables:
+  - table: p-analytics.landing_fake.spend
+    workload: loader
+    checks:
+      freshness: {basis: source-age, newest_date_column: date, expected: {min: 0, max: 50}, fail_outside: {min: 0, max: 74}}
+      rowVolume: {expected: {min: 1, max: null}}
+      conversions: not-applicable
+      channelMix: not-applicable
+"""
 
 
 def statuses(hours_old, rows):
@@ -79,6 +98,29 @@ class ProduceTest(unittest.TestCase):
         for name in ("freshness", "rowVolume"):
             self.assertEqual((missing[name]["status"], missing[name]["reason"], missing[name]["value"]),
                              ("unknown", "missing-value", None))
+
+    def test_window_table_ages_its_newest_day_not_its_last_write(self):
+        # Rewritten an hour ago by the rolling window, but no day newer than 27 Nov arrived.
+        written = checks.TableMetadata(NOW - timedelta(hours=1), 500)
+        def freshness(newest):
+            meta = FakeMetadata({"p-analytics.landing_fake.spend": written},
+                                {("p-analytics.landing_fake.spend", "date"): newest})
+            return checks.produce(load(SPEND), meta, NOW)["tables"][0]["checks"][0]
+        stale = freshness(date(2026, 11, 27))
+        self.assertEqual((stale["value"], stale["status"]), (108.0, "fail"))  # 28 Nov 00:00 to 2 Dec 12:00
+        self.assertEqual(freshness(date(2026, 11, 30))["status"], "pass")      # 36 hours
+        self.assertEqual(freshness(date(2026, 11, 29))["status"], "warning")   # 60 hours
+        empty = freshness(None)
+        self.assertEqual((empty["status"], empty["reason"]), ("unknown", "missing-value"))
+
+    def test_newest_date_only_on_analytics_freshness(self):
+        for old, new in (("p-analytics.landing_fake", "p-restricted.raw_fake"),
+                         ("newest_date_column: date", "newest_date_column: \"date; DROP\""),
+                         ("{expected: {min: 1, max: null}}", "{newest_date_column: date, expected: {min: 1, max: null}}")):
+            with self.subTest(new=new):
+                self.assertIn(old, SPEND)
+                with self.assertRaises(checks.ChecksError):
+                    load(SPEND.replace(old, new, 1))
 
     def test_bad_configs(self):
         for old, new in (("conversions: not-applicable\n      channelMix: unconfigured", "conversions: not-applicable"),

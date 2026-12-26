@@ -1,14 +1,16 @@
 #!/usr/bin/env python3
 """Data checks producer: per-table freshness and row volume from BigQuery table
-metadata, judged against checks.yml. Reads no rows and runs no queries."""
+metadata, judged against checks.yml. Reads no rows; the only query is MAX() of
+a date column on aggregate analytics tables configured with newest_date_column."""
 
 from __future__ import annotations
 
 import json
 import os
+import re
 import sys
 from dataclasses import dataclass
-from datetime import datetime, timezone
+from datetime import date, datetime, time, timedelta, timezone
 from pathlib import Path
 from typing import Mapping, Protocol
 
@@ -17,6 +19,7 @@ CHECKS = ("freshness", "rowVolume", "conversions", "channelMix")
 UNITS = {"freshness": "hours", "rowVolume": "count", "conversions": "count", "channelMix": "percent"}
 # Only these two are measured today; conversions and channel mix need models.
 MEASURED = {"freshness", "rowVolume"}
+COLUMN = re.compile(r"^[a-z_][a-z0-9_]*$")
 
 
 class ChecksError(RuntimeError):
@@ -33,6 +36,7 @@ class TableMetadata:
 
 class Metadata(Protocol):
     def get(self, table: str) -> TableMetadata | None: ...
+    def newest(self, table: str, column: str) -> date | None: ...
 
 
 def _range(value: object) -> dict[str, float | None]:
@@ -65,6 +69,12 @@ def load_config(path: str | Path) -> dict:
                 _range(rule["fail_outside"])
             if name == "freshness" and rule.get("basis") not in ("source-age", "upstream-lag"):
                 raise ChecksError("CONFIG_INVALID")
+            if "newest_date_column" in rule:
+                # Reads one MAX() per table, so only aggregate analytics tables qualify.
+                column = rule["newest_date_column"]
+                if name != "freshness" or not isinstance(column, str) or not COLUMN.match(column) \
+                        or entry["table"].split(".")[0].endswith("-restricted"):
+                    raise ChecksError("CONFIG_INVALID")
     return config
 
 
@@ -94,8 +104,17 @@ def produce(config: Mapping, metadata: Metadata, now: datetime) -> dict:
     tables = []
     for entry in config["tables"]:
         meta = metadata.get(entry["table"])
+        freshness = entry["checks"]["freshness"]
         age = None
-        if meta and meta.last_modified:
+        if isinstance(freshness, dict) and "newest_date_column" in freshness:
+            # A window load rewrites the table every run, so its modified time stays
+            # fresh while the source sends no new days. Age the newest day instead,
+            # counted from the end of that UTC day.
+            newest = metadata.newest(entry["table"], freshness["newest_date_column"]) if meta else None
+            if newest:
+                end = datetime.combine(newest + timedelta(days=1), time(), timezone.utc)
+                age = round((now - end).total_seconds() / 3600, 2)
+        elif meta and meta.last_modified:
             age = round((now - meta.last_modified).total_seconds() / 3600, 2)
         values = {"freshness": age, "rowVolume": meta.num_rows if meta else None}
         tables.append({
@@ -107,7 +126,8 @@ def produce(config: Mapping, metadata: Metadata, now: datetime) -> dict:
 
 
 class BigQueryMetadata:
-    """tables.get only: last modified time and row count, never data."""
+    """tables.get for modified time and row count; MAX(date) only for tables
+    configured with newest_date_column, which load_config limits to analytics."""
 
     def __init__(self) -> None:
         from google.cloud import bigquery
@@ -120,6 +140,16 @@ class BigQueryMetadata:
         except Exception:
             return None  # reported per check as unknown / missing-value
         return TableMetadata(found.modified, found.num_rows)
+
+    def newest(self, table: str, column: str) -> date | None:
+        from google.cloud import bigquery
+
+        try:
+            client = bigquery.Client(project=table.split(".")[0], location="us-east4")
+            rows = list(client.query(f"SELECT MAX(`{column}`) AS newest FROM `{table}`").result())
+        except Exception:
+            return None  # unknown / missing-value, like a missing table
+        return rows[0]["newest"] if rows else None
 
 
 def main() -> int:

@@ -1,0 +1,26 @@
+version: 2
+
+models:
+  - name: stg_snowflake__agg_daily_paid_ad_campaigns
+    description: YNAB's combined Google Ads and Meta spend, platform names normalised to google_ads and meta.
+    columns:
+      - name: platform
+        tests: [not_null]
+      - name: spend_date
+        tests: [not_null]
+      - name: spend_usd
+        tests: [not_null]
+  - name: stg_snowflake__google_ads_daily
+    description: Google Ads spend per campaign and day, cost converted from micros to the account currency.
+    columns:
+      - name: spend_date
+        tests: [not_null]
+      - name: campaign_id
+        tests: [not_null]
+  - name: stg_snowflake__facebook_ads_daily
+    description: Meta spend per campaign and day in the account currency.
+    columns:
+      - name: spend_date
+        tests: [not_null]
+      - name: campaign_id
+        tests: [not_null]

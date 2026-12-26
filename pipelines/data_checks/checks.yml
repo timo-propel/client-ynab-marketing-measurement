@@ -6,9 +6,12 @@
 # Snowflake tables (JOB-004). Row volume is the whole table's row count,
 # minimum-only at about 90% of Snowflake's COUNT(*) on 15 Dec 2026
 # (docs/source-audit.md); revisit after four weeks of loads. Freshness follows a
-# daily load. The ad spend tables stopped on purpose until paid ads restart in
-# January 2027, and a window with no new rows can leave a table unmodified, so
-# their freshness may fail until then; that is the signal JOB-010 watches.
+# daily load. The ad spend tables are rewritten by a 30-day window on every
+# run, so their freshness ages the newest spend day instead (JOB-010): a day
+# is normally loaded by the second morning after it ends, so a warning after
+# 50 hours and a failure after 74 show a silent connector within a day. Spend
+# stopped on purpose until paid ads restart in January 2027, so these fail
+# until then.
 # The events table loads nothing until JOB-003 names the event types, so its
 # volume is unconfigured.
 version: 1
@@ -75,21 +78,21 @@ tables:
   - table: propel-ynab-analytics.landing_snowflake.agg_daily_paid_ad_campaigns
     workload: snowflake-loader
     checks:
-      freshness: *daily
+      freshness: &spend_day {basis: source-age, newest_date_column: date, expected: {min: 0, max: 50}, fail_outside: {min: 0, max: 74}}
       rowVolume: {expected: {min: 6300, max: null}}
       conversions: not-applicable
       channelMix: not-applicable
   - table: propel-ynab-analytics.landing_snowflake.google_ads_daily
     workload: snowflake-loader
     checks:
-      freshness: *daily
+      freshness: *spend_day
       rowVolume: {expected: {min: 50000, max: null}}
       conversions: not-applicable
       channelMix: not-applicable
   - table: propel-ynab-analytics.landing_snowflake.facebook_ads_daily
     workload: snowflake-loader
     checks:
-      freshness: *daily
+      freshness: *spend_day
       rowVolume: {expected: {min: 3700, max: null}}
       conversions: not-applicable
       channelMix: not-applicable
