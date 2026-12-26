@@ -144,3 +144,57 @@ variable "id_hashing_schedule_enabled" {
   type        = bool
   default     = false
 }
+
+variable "dbt_build_image_digest" {
+  description = "Immutable dbt-build image reported by the Build job image workflow. Null until the first build."
+  type        = string
+  default     = null
+  nullable    = true
+
+  validation {
+    condition = var.dbt_build_image_digest == null || can(regex(
+      "^us-east4-docker\\.pkg\\.dev/propel-ynab-rt/ynab-jobs/dbt-build@sha256:[0-9a-f]{64}$",
+      var.dbt_build_image_digest,
+    ))
+    error_message = "dbt_build_image_digest must be null or the dbt-build repository pinned to a lowercase sha256 digest."
+  }
+}
+
+variable "dbt_build_schedule" {
+  description = "Far-future staging cron until the paused route is read back; then a time after id-hashing."
+  type        = string
+  default     = "0 0 1 1 *"
+}
+
+variable "dbt_build_schedule_enabled" {
+  description = "Keep false until Timo approves a natural run."
+  type        = bool
+  default     = false
+}
+
+variable "data_checks_image_digest" {
+  description = "Immutable data-checks image reported by the Build job image workflow. Null until the first build."
+  type        = string
+  default     = null
+  nullable    = true
+
+  validation {
+    condition = var.data_checks_image_digest == null || can(regex(
+      "^us-east4-docker\\.pkg\\.dev/propel-ynab-rt/ynab-jobs/data-checks@sha256:[0-9a-f]{64}$",
+      var.data_checks_image_digest,
+    ))
+    error_message = "data_checks_image_digest must be null or the data-checks repository pinned to a lowercase sha256 digest."
+  }
+}
+
+variable "data_checks_schedule" {
+  description = "Far-future staging cron until the paused route is read back; then a time after the loads."
+  type        = string
+  default     = "0 0 1 1 *"
+}
+
+variable "data_checks_schedule_enabled" {
+  description = "Keep false until Timo approves a natural run."
+  type        = bool
+  default     = false
+}

@@ -2,7 +2,10 @@
 .amp
 .agents
 infrastructure
-dbt
+dbt/target
+dbt/logs
+dbt/analyses
 docs
 **/__pycache__
-**/tests
+pipelines/**/tests
+jobs/**/tests
