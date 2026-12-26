@@ -42,6 +42,10 @@ History bounds also drop YNAB's 1970 and 2255 outlier dates. A manual backfill s
 - An email-like or IP-address value in any approved text column fails the run (`EMAIL_LIKE_TEXT`, `IP_LIKE_TEXT`), except that an email-like UTM value becomes null and is counted.
 - A row outside the window fails the run (`ROW_OUTSIDE_WINDOW`), since a rerun would otherwise double it.
 
+## Schedule
+
+`snowflake-loader` runs daily at 04:00 UTC and `id-hashing` at 05:30 UTC, so dbt-build (07:00 UTC, JOB-006) reads finished landing tables. Both stay paused: the loader can't reach Snowflake until JOB-005, and the id-hashing route is created on the far-future cron once the salt exists, then moved to 05:30 while still paused.
+
 ## Writes
 
 Batches go into a staging table as Parquet. The staged rows per day must equal what was read (`STAGED_COUNT_MISMATCH`). One transaction then deletes the window (or the whole table for snapshots) and inserts the staged rows, and the target's rows per day must again equal what was read (`TARGET_COUNT_MISMATCH`). Reruns replace; the stage is always deleted. The log line gives rows and days per table, and how many days differ from Snowflake's own `COUNT(*)` per day, which is the AC4 reconciliation. For a closed window it must be 0; a changing snapshot can move by a few rows between the count and the read.
