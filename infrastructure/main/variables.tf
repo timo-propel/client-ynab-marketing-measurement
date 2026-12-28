@@ -122,9 +122,9 @@ variable "id_hashing_image_digest" {
 }
 
 variable "id_hash_salt_version" {
-  description = "Fixed id-hash-salt version created by infrastructure/scripts/create_salt.sh. Null until Timo creates it."
+  description = "Fixed id-hash-salt version created by infrastructure/scripts/create_salt.sh (version 1, 17 Dec 2026)."
   type        = string
-  default     = null
+  default     = "1"
   nullable    = true
 
   validation {
