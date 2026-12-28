@@ -134,9 +134,9 @@ variable "id_hash_salt_version" {
 }
 
 variable "id_hashing_schedule" {
-  description = "Far-future staging cron until the route (created once the salt exists) is read back paused; then 30 5 * * *, after the loader (04:00) and before dbt-build (07:00)."
+  description = "Daily at 05:30 UTC, after snowflake-loader (04:00) and before dbt-build (07:00, JOB-006)."
   type        = string
-  default     = "0 0 1 1 *"
+  default     = "30 5 * * *"
 }
 
 variable "id_hashing_schedule_enabled" {

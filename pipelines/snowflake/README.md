@@ -44,7 +44,7 @@ History bounds also drop YNAB's 1970 and 2255 outlier dates. A manual backfill s
 
 ## Schedule
 
-`snowflake-loader` runs daily at 04:00 UTC and `id-hashing` at 05:30 UTC, so dbt-build (07:00 UTC, JOB-006) reads finished landing tables. Both stay paused: the loader can't reach Snowflake until JOB-005, and the id-hashing route is created on the far-future cron once the salt exists, then moved to 05:30 while still paused.
+`snowflake-loader` runs daily at 04:00 UTC and `id-hashing` at 05:30 UTC, so dbt-build (07:00 UTC, JOB-006) reads finished landing tables. Both stay paused: the loader can't reach Snowflake until JOB-005, and id-hashing runs only after a load. Switching either on needs Timo's go-ahead.
 
 ## Writes
 
