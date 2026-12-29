@@ -150,16 +150,25 @@ def connect_snowflake(credentials: Mapping[str, str]):
     from cryptography.hazmat.primitives import serialization
 
     passphrase = credentials.get("private_key_passphrase")
-    key = serialization.load_pem_private_key(credentials["private_key"].encode(),
-                                             password=passphrase.encode() if passphrase else None)
+    try:
+        key = serialization.load_pem_private_key(credentials["private_key"].encode(),
+                                                 password=passphrase.encode() if passphrase else None)
+    except Exception:
+        raise LoadError("KEY_PASSPHRASE_INVALID") from None
     der = key.private_bytes(serialization.Encoding.DER, serialization.PrivateFormat.PKCS8,
                             serialization.NoEncryption())
-    return snowflake.connector.connect(
-        account=credentials["account"], user=credentials["user"], role=credentials["role"],
-        warehouse=credentials["warehouse"], private_key=der, login_timeout=60,
-        arrow_number_to_decimal=True,
-        session_parameters={"TIMEZONE": "UTC", "QUERY_TAG": QUERY_TAG},
-    )
+    try:
+        return snowflake.connector.connect(
+            account=credentials["account"], user=credentials["user"], role=credentials["role"],
+            warehouse=credentials["warehouse"], private_key=der, login_timeout=60,
+            arrow_number_to_decimal=True,
+            session_parameters={"TIMEZONE": "UTC", "QUERY_TAG": QUERY_TAG},
+        )
+    except Exception as error:
+        # Snowflake's error number is a fixed code (390422: IP not allowed), never message text.
+        errno = getattr(error, "errno", None)
+        suffix = f"_{errno}" if isinstance(errno, int) and not isinstance(errno, bool) and errno > 0 else ""
+        raise LoadError(f"SNOWFLAKE_CONNECT_FAILED{suffix}") from None
 
 
 class SnowflakeSource:
@@ -372,10 +381,7 @@ def main() -> int:
                 credentials = json.loads(open(path).read())
             except Exception:
                 raise LoadError("CREDENTIALS_MISSING") from None
-            try:
-                connection = connect_snowflake(credentials)
-            except Exception:
-                raise LoadError("SNOWFLAKE_CONNECT_FAILED") from None
+            connection = connect_snowflake(credentials)
             source = SnowflakeSource(connection)
             windows = {t.name: resolve_window(t, os.environ.get("SNOWFLAKE_FROM"), os.environ.get("SNOWFLAKE_TO"), today)
                        for t in tables if not t.skipped}

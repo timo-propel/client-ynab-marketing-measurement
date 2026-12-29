@@ -132,10 +132,7 @@ def main() -> int:
         bucket = None if report_only else storage_bucket(sync_credentials())
         path = "sync-" + datetime.now(timezone.utc).strftime("%Y%m%dT%H%M%SZ")
         credentials = dbt_credentials(Path.home() / ".dbt" / "profiles.yml")
-        try:
-            connection = connect_snowflake(credentials)
-        except Exception:
-            raise LoadError("SNOWFLAKE_CONNECT_FAILED") from None
+        connection = connect_snowflake(credentials)
         try:
             events = next((t for t in tables if t.name == "stg_amplitude_events" and not t.skipped), None)
             if events:
