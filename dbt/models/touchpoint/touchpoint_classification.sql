@@ -65,10 +65,11 @@ map_channels as (
 ),
 
 map_ruleset_version as (
+    -- An empty seed (no active initiative yet) adds '' rather than NULL.
     select substr(to_hex(md5(concat(
-        (select string_agg(format('%t', r), '|' order by r.rule_id) from map_rules as r),
-        (select string_agg(format('%t', c), '|' order by c.rule_id, c.field, c.pattern) from map_conditions as c),
-        (select string_agg(format('%t', i), '|' order by i.initiative_id) from map_initiatives as i)
+        coalesce((select string_agg(format('%t', r), '|' order by r.rule_id) from map_rules as r), ''),
+        coalesce((select string_agg(format('%t', c), '|' order by c.rule_id, c.field, c.pattern) from map_conditions as c), ''),
+        coalesce((select string_agg(format('%t', i), '|' order by i.initiative_id) from map_initiatives as i), '')
     ))), 1, 12) as ruleset_version
 ),
 
