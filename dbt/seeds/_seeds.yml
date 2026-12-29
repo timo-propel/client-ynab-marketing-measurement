@@ -1,0 +1,91 @@
+version: 2
+
+seeds:
+  - name: ref_channels
+    description: YNAB's channel taxonomy (D3), one row per channel. Change only with a D3 change.
+    columns:
+      - name: channel_key
+        data_tests: [unique, not_null]
+      - name: channel_name
+        data_tests: [not_null]
+      - name: category
+        data_tests:
+          - not_null
+          - accepted_values:
+              arguments: {values: ['paid', 'partner', 'referral', 'offline', 'earned', 'organic', 'owned', 'direct']}
+      - name: sort_order
+        data_tests: [unique, not_null]
+
+  - name: ref_channel_rules
+    description: >
+      Channel rules (D3, D13), reviewed here instead of in SQL. A touchpoint is checked against the
+      active rules of its rule_set (web: sessions and first-touch UTMs; survey; referral); of the rules
+      whose conditions in ref_channel_rule_conditions all hold, the lowest priority decides. A rule
+      without conditions always holds. Web priorities put click IDs (10s) before UTMs (20s to 50s)
+      before referrers (70s), with paid before partner before owned and organic. Raise rule_version
+      when a rule's meaning changes.
+    columns:
+      - name: rule_id
+        data_tests: [unique, not_null]
+      - name: rule_version
+        data_tests: [not_null]
+      - name: rule_set
+        data_tests:
+          - not_null
+          - accepted_values:
+              arguments: {values: ['web', 'survey', 'referral']}
+      - name: priority
+        description: Lower decides; unique within a rule_set (tests/assert_channel_rules_are_well_formed.sql).
+        data_tests: [not_null]
+      - name: channel_key
+        data_tests:
+          - not_null
+          - relationships:
+              arguments: {to: ref('ref_channels'), field: channel_key}
+      - name: ad_platform
+        description: The ad_spend_daily platform the rule's touchpoints are spend from (JOB-010's keys), or empty.
+        data_tests:
+          - accepted_values:
+              arguments: {values: ['google_ads', 'meta']}
+      - name: is_active
+        data_tests: [not_null]
+      - name: description
+        data_tests: [not_null]
+
+  - name: ref_channel_rule_conditions
+    description: >
+      The conditions of each rule in ref_channel_rules; all must hold. Values are compared
+      lower-cased, so patterns are written in lower case. Click-ID flags compare as 'true' or 'false'.
+    columns:
+      - name: rule_id
+        data_tests:
+          - not_null
+          - relationships:
+              arguments: {to: ref('ref_channel_rules'), field: rule_id}
+      - name: field
+        description: A web field (UTMs, referring_domain, has_gclid, has_fbclid, has_ttclid) or answer for survey rules.
+        data_tests:
+          - not_null
+          - accepted_values:
+              arguments:
+                values: ['utm_source', 'utm_medium', 'utm_campaign', 'utm_content', 'utm_term', 'referring_domain', 'has_gclid', 'has_fbclid', 'has_ttclid', 'answer']
+      - name: operator
+        data_tests:
+          - not_null
+          - accepted_values:
+              arguments: {values: ['equals', 'regex', 'is_null', 'is_not_null']}
+
+  - name: ref_initiatives
+    description: >
+      YNAB marketing's initiatives (glossary: Initiative), one row each: a touchpoint belongs to the
+      active initiative whose campaign_pattern (a regular expression on the lower-cased utm_campaign)
+      matches while it runs. Placeholder until YNAB shares its initiative sheet.
+    columns:
+      - name: initiative_id
+        data_tests: [unique, not_null]
+      - name: campaign_pattern
+        data_tests: [not_null]
+      - name: starts_on
+        data_tests: [not_null]
+      - name: is_active
+        data_tests: [not_null]

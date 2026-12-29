@@ -7,6 +7,7 @@ RUN pip install --no-cache-dir --requirement requirements.txt
 COPY dbt/dbt_project.yml ./dbt/
 COPY dbt/macros ./dbt/macros
 COPY dbt/models ./dbt/models
+COPY dbt/seeds ./dbt/seeds
 COPY dbt/tests ./dbt/tests
 COPY jobs/dbt-build/profiles.yml ./dbt/profiles.yml
 COPY jobs/dbt-build/dbt_build.py ./

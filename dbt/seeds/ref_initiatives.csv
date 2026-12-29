@@ -1,0 +1,2 @@
+initiative_id,initiative_name,campaign_pattern,starts_on,ends_on,is_active,description
+example_live_event_series,Example live-event series,^live[-_ ]event,2027-01-01,2027-12-31,false,"Placeholder until YNAB marketing shares its initiative sheet (glossary: Initiative). Keep at least one row: dbt creates no table for a seed without rows."

@@ -31,7 +31,7 @@ Folders and names follow Prosper's dbt conventions, so both clients read the sam
 | `models/touchpoint/` | `core`, tables | `touchpoint_spine`, `touchpoints`, `touchpoint_<what it adds>` | Touchpoints and their channel classification (JOB-008) |
 | `models/reporting/` | `reporting`, tables | `<subject>_<grain>`, no `analytics_` prefix | Reporting models for an approved need |
 
-Schema YAML is one shared file per folder (`_<folder>__models.yml`, `_activities.yml`). Every `act_user__` model lists its `feature_json` keys in `meta.feature_json`. dbt unit tests need built upstream relations, so they run in `dbt build` on the scheduled route, not from orbs.
+Seeds in `dbt/seeds/` build into `core` and are named `ref_<what>`; mapping rules live there so people review CSV rows, not SQL (D13). Schema YAML is one shared file per folder (`_<folder>__models.yml`, `_activities.yml`). Every `act_user__` model lists its `feature_json` keys in `meta.feature_json`. dbt unit tests need built upstream relations, so they run in `dbt build` on the scheduled route, not from orbs.
 
 ## Rules
 
