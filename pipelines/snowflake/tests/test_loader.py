@@ -266,9 +266,11 @@ class FakeBucket:
         bucket = self
 
         class Blob:
-            def upload_from_string(self, data, content_type, if_generation_match):
+            def upload_from_string(self, data, content_type, if_generation_match, timeout):
                 if if_generation_match == 0 and name in bucket.objects:
-                    raise RuntimeError("exists")
+                    error = RuntimeError("exists")
+                    error.code = 412  # what Cloud Storage's PreconditionFailed carries
+                    raise error
                 bucket.objects[name] = data
 
             def download_as_bytes(self):
@@ -343,7 +345,7 @@ class SyncFiles(unittest.TestCase):
         with self.assertRaises(t.LoadError) as caught:
             loader.run([self.merges], FakeSnowflake(self.merges, merge_rows([1])), loader.FileSink(bucket, "sync-x"),
                        {self.merges.name: self.window})
-        self.assertEqual(caught.exception.code, "SYNC_UPLOAD_FAILED")
+        self.assertEqual(caught.exception.code, "SYNC_UPLOAD_FAILED_412")
 
     def test_only_the_sync_bucket_is_accepted(self):
         self.assertEqual(loader._split(f"gs://{loader.SYNC_BUCKET}/sync-1/"), (loader.SYNC_BUCKET, "sync-1"))
