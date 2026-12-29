@@ -235,10 +235,15 @@ class FileSink:
 
     def _upload(self, name: str, data: bytes, content_type: str) -> None:
         try:
+            # A part can be tens of MB through YNAB's exit node, so allow well over the 60-second default.
             self.bucket.blob(f"{self.path}/{name}").upload_from_string(data, content_type=content_type,
-                                                                         if_generation_match=0)
-        except Exception:
-            raise LoadError("SYNC_UPLOAD_FAILED") from None
+                                                                         if_generation_match=0, timeout=600)
+        except Exception as error:
+            # The HTTP status (403: permission) or the error's class (RefreshError, Timeout) is a fixed
+            # code; the message text is not, so it is never printed.
+            status = getattr(error, "code", None)
+            detail = status if isinstance(status, int) and not isinstance(status, bool) else type(error).__name__
+            raise LoadError(f"SYNC_UPLOAD_FAILED_{detail}") from None
 
     def replace(self, table: Table, target: str, window: Window, batches: Iterable[pa.Table],
                 meta: Mapping | None = None) -> dict[str, int]:

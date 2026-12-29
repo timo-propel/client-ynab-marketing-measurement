@@ -57,7 +57,8 @@ def sync_credentials():
         raise LoadError("GOOGLE_CREDENTIALS_MISSING") from None
     if getattr(credentials, "service_account_email", None) != SYNC_ACCOUNT:
         raise LoadError("NOT_IMPERSONATING_SYNC_ACCOUNT")
-    return credentials
+    # gcloud may attach a quota project the sync account cannot use; writes to the bucket need none.
+    return credentials.with_quota_project(None)
 
 
 # The connector fills %(name)s parameters client-side, so literal % is %%.
