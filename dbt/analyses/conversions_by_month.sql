@@ -7,6 +7,12 @@
 -- new-subscriber report to compare them. Apple reactivations since January
 -- 2026 are a known undercount (Apple cancellation gap), not a mismatch.
 --
+-- app_trial_started is the app's own "Started Trial" event, next to our
+-- trial_started (account creation). JOB-004's report shows it fall about 42%
+-- from July (47,690) to August 2025 (27,877) while other funnel events stay
+-- flat; nobody has explained why. trial_started doesn't read that event, so a
+-- drop only in app_trial_started is the app's tracking, not fewer trials.
+--
 -- Run with `dbt compile` and paste into BigQuery, or `dbt show --inline`.
 
 with
@@ -17,9 +23,10 @@ ours as (
         countif(activity = 'trial_started') as trials,
         countif(activity = 'subscription_started' and activity_occurrence = 1) as first_subscriptions,
         countif(activity = 'subscription_started' and activity_occurrence > 1) as reactivations,
-        countif(activity = 'subscription_started' and json_value(feature_json, '$.within_trial_window') = 'true') as trial_conversions
+        countif(activity = 'subscription_started' and json_value(feature_json, '$.within_trial_window') = 'true') as trial_conversions,
+        countif(activity = 'app_trial_started') as app_trial_started
     from {{ ref('user_stream') }}
-    where activity in ('trial_started', 'subscription_started')
+    where activity in ('trial_started', 'subscription_started', 'app_trial_started')
     group by 1
 ),
 
@@ -41,6 +48,7 @@ select
     o.trials,
     t.trials as ynab_trials,
     o.trials - t.trials as trials_difference,
+    o.app_trial_started,
     o.first_subscriptions,
     f.first_subscriptions as ynab_first_subscriptions,
     o.first_subscriptions - f.first_subscriptions as first_subscriptions_difference,
