@@ -39,7 +39,7 @@ variable "hello_schedule_enabled" {
 variable "snowflake_loader_image_digest" {
   description = "Immutable snowflake-loader image reported by the Build job image workflow. Null until the first build."
   type        = string
-  default     = "us-east4-docker.pkg.dev/propel-ynab-rt/ynab-jobs/snowflake-loader@sha256:eb7b7b8beb36c38dc7a6e687a291b4d60f10c0e5e8e5f494c384fb43e64b6ff7"
+  default     = "us-east4-docker.pkg.dev/propel-ynab-rt/ynab-jobs/snowflake-loader@sha256:d5b3e984d0b10d6f0049b364c4396c54fff3084ae3b64ae9bbd9a9bb22dcc5af"
   nullable    = true
 
   validation {
@@ -109,7 +109,7 @@ variable "snowflake_sync_open" {
 variable "id_hashing_image_digest" {
   description = "Immutable id-hashing image reported by the Build job image workflow. Null until the first build."
   type        = string
-  default     = "us-east4-docker.pkg.dev/propel-ynab-rt/ynab-jobs/id-hashing@sha256:36cb227633a1c107b1c6548a77f12b920819d7dec732ef49eb5904bc10d179ac"
+  default     = "us-east4-docker.pkg.dev/propel-ynab-rt/ynab-jobs/id-hashing@sha256:b6e671cc30e45e9b8e1f86cb349d203c6188cd7245ccee62abc04c75eeaec414"
   nullable    = true
 
   validation {
