@@ -28,6 +28,10 @@ STAGING_DATASET = f"{RESTRICTED}.raw_snowflake"
 EMAIL_LIKE = r"(?i)[A-Z0-9._%+-]+@[A-Z0-9.-]+\.[A-Z]{2,}"
 IPV4 = r"^\s*(?:\d{1,3}\.){3}\d{1,3}\s*$"
 IPV6 = r"^\s*[0-9A-Fa-f]{0,4}(?::[0-9A-Fa-f]{0,4}){2,7}\s*$"
+# The same three patterns in Snowflake's POSIX syntax; REGEXP_LIKE matches the whole value.
+EMAIL_LIKE_POSIX = r".*[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+[.][A-Za-z]{2,}.*"
+IPV4_POSIX = r"[[:space:]]*([0-9]{1,3}[.]){3}[0-9]{1,3}[[:space:]]*"
+IPV6_POSIX = r"[[:space:]]*[0-9A-Fa-f]{0,4}(:[0-9A-Fa-f]{0,4}){2,7}[[:space:]]*"
 
 ARROW_TYPES = {
     "STRING": pa.string(),
@@ -340,10 +344,11 @@ def forbidden_text(table: Table, batch: pa.Table) -> str | None:
     """Email-like or IP-address values in approved text fail the whole run."""
     for name in table.text_columns:
         column = batch.column(name)
+        # The table and column names come from the field list, so they are fixed text, never values.
         if pc.any(pc.match_substring_regex(column, EMAIL_LIKE)).as_py():
-            return "EMAIL_LIKE_TEXT"
+            return f"EMAIL_LIKE_TEXT_{table.name}.{name}"
         if pc.any(pc.match_substring_regex(column, IPV4)).as_py() or pc.any(pc.match_substring_regex(column, IPV6)).as_py():
-            return "IP_LIKE_TEXT"
+            return f"IP_LIKE_TEXT_{table.name}.{name}"
     return None
 
 

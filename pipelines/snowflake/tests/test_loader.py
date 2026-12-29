@@ -132,7 +132,7 @@ class AcceptedShape(unittest.TestCase):
                             ("203.0.113.9", "IP_LIKE_TEXT"), ("2001:db8::1", "IP_LIKE_TEXT")]:
             with self.subTest(value=value), self.assertRaises(t.LoadError) as caught:
                 t.convert_batch(self.referrals, snowflake_batch(self.referrals, [self.row(status=value)]))
-            self.assertEqual(caught.exception.code, code)
+            self.assertEqual(caught.exception.code, f"{code}_fact_referrals.status")
         # Version numbers and plain words pass.
         t.convert_batch(self.referrals, snowflake_batch(self.referrals, [self.row(status="v1.2.3 @home")]))
 
@@ -229,7 +229,7 @@ class Events(unittest.TestCase):
                                                               "page_domain": "a.b@example.com", "country": "a.b@example.com"}
         with self.assertRaises(t.LoadError) as caught:
             t.convert_batch(self.events, snowflake_batch(self.events, [row]))
-        self.assertEqual(caught.exception.code, "EMAIL_LIKE_TEXT")
+        self.assertEqual(caught.exception.code, "EMAIL_LIKE_TEXT_stg_amplitude_events.country")
 
 
 class Connect(unittest.TestCase):

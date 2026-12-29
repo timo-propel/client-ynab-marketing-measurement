@@ -23,9 +23,9 @@ from datetime import datetime, timezone
 from pathlib import Path
 
 from snowflake_loader import (SYNC_BUCKET, FileSink, SnowflakeSource, _derived, _quoted, connect_snowflake, run,
-                              snowflake_filter, storage_bucket, summary)
-from tables import (SEPARATORS, LoadError, Table, Window, load_tables, mask_path, path_segments, resolve_window,
-                    select_tables, token_reason)
+                              snowflake_filter, snowflake_select, storage_bucket, summary)
+from tables import (EMAIL_LIKE_POSIX, IPV4_POSIX, IPV6_POSIX, SEPARATORS, LoadError, Table, Window, load_tables,
+                    mask_path, path_segments, resolve_window, select_tables, token_reason)
 
 SYNC_ACCOUNT = "snowflake-sync-writer@propel-ynab-rt.iam.gserviceaccount.com"
 
@@ -123,6 +123,34 @@ def event_report(connection, table: Table, window: Window) -> list[str]:
     return lines
 
 
+def text_check(connection, tables, windows) -> tuple[list[str], str | None]:
+    """Counts, per approved text column, the values the load's email and IP checks would stop on,
+    so every hit shows in one quick run instead of hours into the sync. Numbers only."""
+    lines, first = [], None
+    for table in tables:
+        columns = [c for c in table.text_columns if c not in table.utm_columns]  # UTMs are nulled, not stopped on
+        if table.skipped or not columns:
+            continue
+        query, params = snowflake_select(table, windows[table.name])
+        # Patterns go in as parameters, so the SQL holds no literal % for the connector to format.
+        params = {**params, "email_like": EMAIL_LIKE_POSIX, "ipv4": IPV4_POSIX, "ipv6": IPV6_POSIX}
+        counts = []
+        for name in columns:
+            column = f'"{name.upper()}"'
+            counts.append(f"COUNT_IF(REGEXP_LIKE({column}, %(email_like)s, 's'))")
+            counts.append(f"COUNT_IF(REGEXP_LIKE({column}, %(ipv4)s) OR REGEXP_LIKE({column}, %(ipv6)s))")
+        with connection.cursor() as cursor:
+            cursor.execute(f"SELECT {', '.join(counts)} FROM ({query})", params)
+            row = cursor.fetchone()
+        for i, name in enumerate(columns):
+            for kind, rows in (("EMAIL_LIKE_TEXT", row[2 * i]), ("IP_LIKE_TEXT", row[2 * i + 1])):
+                if rows:
+                    lines.append(f"{kind} in {table.name}.{name}: {rows} rows")
+                    first = first or f"{kind}_{table.name}.{name}"
+    lines.append(f"columns with email-like or IP-like values: {len(lines)}")
+    return lines, first
+
+
 def main() -> int:
     try:
         today = datetime.now(timezone.utc).date()
@@ -141,8 +169,15 @@ def main() -> int:
                     print("\n".join(event_report(connection, events, windows[events.name])))
                 except Exception:
                     raise LoadError("EVENT_REPORT_FAILED") from None
+            try:
+                lines, stop = text_check(connection, tables, windows)
+            except Exception:
+                raise LoadError("TEXT_CHECK_FAILED") from None
+            print("\n".join(lines))
             if report_only:
                 return 0
+            if stop:
+                raise LoadError(stop)  # the load would stop on it anyway; nothing is uploaded
             results = run(tables, SnowflakeSource(connection), FileSink(bucket, path), windows)
         finally:
             connection.close()
