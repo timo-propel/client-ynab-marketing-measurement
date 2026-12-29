@@ -325,6 +325,9 @@ def clean_domain(value: str | None) -> str | None:
     host = host.rsplit(":", 1)[0] if host.count(":") == 1 else host
     if not host:
         return None
+    # Anything the IP check would stop on goes too, such as 010.0.0.1 or 999.1.1.1, which aren't valid addresses.
+    if re.search(IPV4, host) or re.search(IPV6, host.strip("[]").split("%", 1)[0]):
+        return None
     try:
         ipaddress.ip_address(host.strip("[]"))
         return None

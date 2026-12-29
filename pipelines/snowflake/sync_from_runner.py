@@ -24,8 +24,8 @@ from pathlib import Path
 
 from snowflake_loader import (SYNC_BUCKET, FileSink, SnowflakeSource, _derived, _quoted, connect_snowflake, run,
                               snowflake_filter, snowflake_select, storage_bucket, summary)
-from tables import (EMAIL_LIKE_POSIX, IPV4_POSIX, IPV6_POSIX, SEPARATORS, LoadError, Table, Window, load_tables,
-                    mask_path, path_segments, resolve_window, select_tables, token_reason)
+from tables import (CLEANERS, EMAIL_LIKE, EMAIL_LIKE_POSIX, IPV4, IPV4_POSIX, IPV6, IPV6_POSIX, SEPARATORS, LoadError,
+                    Table, Window, load_tables, mask_path, path_segments, resolve_window, select_tables, token_reason)
 
 SYNC_ACCOUNT = "snowflake-sync-writer@propel-ynab-rt.iam.gserviceaccount.com"
 
@@ -123,8 +123,32 @@ def event_report(connection, table: Table, window: Window) -> list[str]:
     return lines
 
 
+def cleaned_hits(connection, query: str, params: dict, name: str, clean) -> dict[str, int]:
+    """For a column the loader cleans (domains, page paths), only values still flagged after cleaning
+    would stop the load. Reads just the flagged values, cleans them in memory, and keeps counts only."""
+    import re
+
+    column = f'"{name.upper()}"'
+    hits = {"EMAIL_LIKE_TEXT": 0, "IP_LIKE_TEXT": 0}
+    with connection.cursor() as cursor:
+        # Looser than the checks, so a raw value with a scheme, port or path that only looks like an
+        # address once cleaned is read too.
+        loose = {**params, "loose": r".*(@|([0-9]{1,3}[.]){3}[0-9]|:.*:).*"}
+        cursor.execute(f"SELECT {column}, COUNT(*) FROM ({query}) WHERE REGEXP_LIKE({column}, %(loose)s, 's') "
+                       f"GROUP BY 1", loose)
+        for value, rows in cursor.fetchall():
+            cleaned = clean(value)
+            if cleaned is None:
+                continue
+            if re.search(EMAIL_LIKE, cleaned):
+                hits["EMAIL_LIKE_TEXT"] += rows
+            elif re.search(IPV4, cleaned) or re.search(IPV6, cleaned):
+                hits["IP_LIKE_TEXT"] += rows
+    return hits
+
+
 def text_check(connection, tables, windows) -> tuple[list[str], str | None]:
-    """Counts, per approved text column, the values the load's email and IP checks would stop on,
+    """Counts, per approved text column, the values the load's email and IP checks would stop on after cleaning,
     so every hit shows in one quick run instead of hours into the sync. Numbers only."""
     lines, first = [], None
     for table in tables:
@@ -143,7 +167,11 @@ def text_check(connection, tables, windows) -> tuple[list[str], str | None]:
             cursor.execute(f"SELECT {', '.join(counts)} FROM ({query})", params)
             row = cursor.fetchone()
         for i, name in enumerate(columns):
-            for kind, rows in (("EMAIL_LIKE_TEXT", row[2 * i]), ("IP_LIKE_TEXT", row[2 * i + 1])):
+            hits = {"EMAIL_LIKE_TEXT": row[2 * i], "IP_LIKE_TEXT": row[2 * i + 1]}
+            transform = next(c.transform for c in table.columns if c.name == name)
+            if transform in CLEANERS:
+                hits = cleaned_hits(connection, query, params, name, CLEANERS[transform])
+            for kind, rows in hits.items():
                 if rows:
                     lines.append(f"{kind} in {table.name}.{name}: {rows} rows")
                     first = first or f"{kind}_{table.name}.{name}"
