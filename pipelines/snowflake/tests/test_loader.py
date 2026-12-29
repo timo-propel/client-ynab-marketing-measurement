@@ -232,6 +232,32 @@ class Events(unittest.TestCase):
         self.assertEqual(caught.exception.code, "EMAIL_LIKE_TEXT")
 
 
+class Connect(unittest.TestCase):
+    def setUp(self):
+        from cryptography.hazmat.primitives import serialization
+        from cryptography.hazmat.primitives.asymmetric import rsa
+        key = rsa.generate_private_key(public_exponent=65537, key_size=2048)
+        pem = key.private_bytes(serialization.Encoding.PEM, serialization.PrivateFormat.PKCS8,
+                                serialization.BestAvailableEncryption(b"right-passphrase")).decode()
+        self.credentials = {"account": "a", "user": "u", "role": "r", "warehouse": "w", "private_key": pem}
+
+    def code(self, passphrase, connect_error=None):
+        import snowflake.connector
+        with mock.patch.object(snowflake.connector, "connect", side_effect=connect_error) as connect, \
+                self.assertRaises(t.LoadError) as caught:
+            loader.connect_snowflake(self.credentials | {"private_key_passphrase": passphrase})
+            raise t.LoadError("CONNECTED")
+        return caught.exception.code, connect.called
+
+    def test_a_wrong_passphrase_is_told_apart_from_a_network_refusal(self):
+        from snowflake.connector.errors import DatabaseError
+        self.assertEqual(self.code("wrong"), ("KEY_PASSPHRASE_INVALID", False))
+        refused = DatabaseError(msg="IP 192.0.2.1 is not allowed", errno=390422)
+        self.assertEqual(self.code("right-passphrase", refused), ("SNOWFLAKE_CONNECT_FAILED_390422", True))
+        self.assertEqual(self.code("right-passphrase", OSError("down")), ("SNOWFLAKE_CONNECT_FAILED", True))
+        self.assertEqual(self.code("right-passphrase"), ("CONNECTED", True))
+
+
 class FakeBucket:
     def __init__(self):
         self.objects = {}
