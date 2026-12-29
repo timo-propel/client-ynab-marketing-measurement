@@ -184,6 +184,10 @@ class Events(unittest.TestCase):
             "/welcome/ann.person%40example.com": "/welcome/:token",
             "/a/AbCdEf0123456789xyz#frag": "/a/:token",
             "/accounts/12345678": "/accounts/:token",
+            "/34-day-free-trial": "/34-day-free-trial",  # a slug with a digit is site structure
+            "/blog/best-budget-apps-for-2026-families": "/blog/best-budget-apps-for-2026-families",
+            "/x/a3f9c2e1b7d4e5f6": "/x/:token",  # hex hash
+            "/x/aB3_dE5-fG7hJ9kL1mN": "/x/:token",  # base64-style with separators
             "": None,
         }
         for raw, expected in cases.items():

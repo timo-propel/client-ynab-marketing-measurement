@@ -269,26 +269,48 @@ UUID = re.compile(r"^[0-9a-fA-F]{8}-?[0-9a-fA-F]{4}-?[0-9a-fA-F]{4}-?[0-9a-fA-F]
 MASK = ":token"
 
 
-def _token_like(segment: str) -> bool:
-    lowered = segment.lower()
-    return ("@" in segment or "%40" in lowered or bool(UUID.match(segment))
-            or (segment.isdigit() and len(segment) >= 6)
-            or (len(segment) >= 16 and any(ch.isdigit() for ch in segment)))
+SEPARATORS = re.compile(r"[-_.~+]")
+
+
+def token_reason(segment: str, previous: str | None) -> str | None:
+    """Why a path segment may carry a personal token, or None for site structure.
+    Hyphenated lowercase slugs such as 34-day-free-trial stay readable."""
+    if not segment:
+        return None
+    if previous is not None and previous.lower() in TOKEN_PREFIXES:
+        return "after token keyword"
+    if "@" in segment or "%40" in segment.lower():
+        return "email-like"
+    if UUID.match(segment):
+        return "uuid"
+    if segment.isdigit() and len(segment) >= 6:
+        return "long number"
+    # Opaque tokens and hashes: one run of 12+ characters mixing letters and digits.
+    if any(len(piece) >= 12 and any(c.isdigit() for c in piece) and any(c.isalpha() for c in piece)
+           for piece in SEPARATORS.split(segment)):
+        return "opaque letters and digits"
+    # Base64-style tokens whose separators split them into short runs; slugs are lowercase.
+    if (len(segment) >= 16 and any(c.isdigit() for c in segment) and any(c.isupper() for c in segment)
+            and any(c.islower() for c in segment)):
+        return "mixed case with digits"
+    return None
+
+
+def path_segments(value: str | None) -> list[str] | None:
+    """The path's segments without query string or fragment, or None."""
+    if value is None:
+        return None
+    path = re.split(r"[?#;]", value.strip(), maxsplit=1)[0]
+    return path.split("/") if path else None
 
 
 def mask_path(value: str | None) -> str | None:
     """Keep only the path; replace segments that may carry personal tokens with :token."""
-    if value is None:
+    segments = path_segments(value)
+    if segments is None:
         return None
-    path = re.split(r"[?#;]", value.strip(), maxsplit=1)[0]
-    if not path:
-        return None
-    segments = path.split("/")
-    masked = []
-    for i, segment in enumerate(segments):
-        after_prefix = i > 0 and segments[i - 1].lower() in TOKEN_PREFIXES and segment != ""
-        masked.append(MASK if segment and (after_prefix or _token_like(segment)) else segment)
-    return "/".join(masked)
+    return "/".join(MASK if token_reason(segment, segments[i - 1] if i else None) else segment
+                    for i, segment in enumerate(segments))
 
 
 def clean_domain(value: str | None) -> str | None:
