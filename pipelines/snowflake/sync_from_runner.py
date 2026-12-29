@@ -24,7 +24,8 @@ from pathlib import Path
 
 from snowflake_loader import (SYNC_BUCKET, FileSink, SnowflakeSource, _derived, _quoted, connect_snowflake, run,
                               snowflake_filter, storage_bucket, summary)
-from tables import LoadError, Table, Window, load_tables, mask_path, resolve_window, select_tables
+from tables import (SEPARATORS, LoadError, Table, Window, load_tables, mask_path, path_segments, resolve_window,
+                    select_tables, token_reason)
 
 SYNC_ACCOUNT = "snowflake-sync-writer@propel-ynab-rt.iam.gserviceaccount.com"
 
@@ -60,18 +61,6 @@ def sync_credentials():
 
 
 # The connector fills %(name)s parameters client-side, so literal % is %%.
-# Page path patterns that can carry personal tokens (JOB-003 D2). mask_path
-# replaces these segments; the counts show how often they occur.
-PATH_PATTERNS = {
-    "query or fragment": "CONTAINS(p, '?') OR CONTAINS(p, '#')",
-    "email-like": "CONTAINS(p, '@') OR CONTAINS(LOWER(p), '%%40')",
-    "uuid": "REGEXP_LIKE(p, '.*[0-9a-fA-F]{8}-?[0-9a-fA-F]{4}-?[0-9a-fA-F]{4}-?[0-9a-fA-F]{4}-?[0-9a-fA-F]{12}.*')",
-    "token keyword then segment": "REGEXP_LIKE(LOWER(p), '.*/(invites?|invitations?|join|accept|reset|reset[-_]password|"
-                                  "passwords?|confirm|confirmations?|verify|verification|tokens?|unsubscribe|magic|"
-                                  "magic-link|login-link|referrals?|refer|r|gifts?|redeem|share|shared|users?|u|"
-                                  "family|email)/[^/]+.*')",
-    "long segment with a digit": "REGEXP_LIKE(p, '.*/[^/]*[0-9][^/]*.*') AND REGEXP_LIKE(p, '.*/[^/]{16,}(/.*)?')",
-}
 EMAIL_LIKE_SQL = "REGEXP_LIKE({0}, '.*[A-Za-z0-9._%%+-]+@[A-Za-z0-9.-]+[.][A-Za-z]{{2,}}.*')"
 MIN_SEGMENT_ROWS = 100
 
@@ -93,12 +82,33 @@ def event_report(connection, table: Table, window: Window) -> list[str]:
             lines.append(f"rows {event_type} {month}: {rows}")
         lines += [f"first day {event_type}: {day}" for event_type, day in sorted(first.items())]
         path = _derived(table, "page_path")
-        checks = ", ".join(f"COUNT_IF({rule})" for rule in PATH_PATTERNS.values())
-        cursor.execute(f"SELECT COUNT(*), {checks} FROM (SELECT {path} AS p FROM {source} AND {page}) WHERE p IS NOT NULL",
-                       params)
-        total, *counts = cursor.fetchone()
+        # Each distinct path through the loader's own masking; only counts and shapes are printed.
+        cursor.execute(f"SELECT {path} AS p, COUNT(*) FROM {source} AND {page} GROUP BY 1", params)
+        total = masked = query = 0
+        reasons: dict[str, int] = {}
+        shapes: dict[str, int] = {}
+        for raw, rows in cursor:
+            segments = path_segments(raw)
+            if segments is None:
+                continue
+            total += rows
+            query += rows if any(ch in raw for ch in "?#;") else 0
+            found = {token_reason(seg, segments[i - 1] if i else None) for i, seg in enumerate(segments)} - {None}
+            for reason in found:
+                reasons[reason] = reasons.get(reason, 0) + rows
+            masked += rows if found else 0
+            first = segments[1] if len(segments) > 1 else ""
+            if reason_first := token_reason(first, None):
+                shape = (f"length {len(first)}, digits {sum(c.isdigit() for c in first)}, "
+                         f"separators {len(SEPARATORS.findall(first))}, "
+                         f"uppercase {'yes' if any(c.isupper() for c in first) else 'no'}, rule {reason_first}")
+                shapes[shape] = shapes.get(shape, 0) + rows
         lines.append(f"page paths: {total}")
-        lines += [f"page paths with {name}: {count}" for name, count in zip(PATH_PATTERNS, counts)]
+        lines.append(f"page paths with query or fragment (dropped): {query}")
+        lines.append(f"page paths with a masked segment: {masked}")
+        lines += [f"page paths masked by rule {reason}: {rows}" for reason, rows in sorted(reasons.items())]
+        lines += [f"masked first segment ({shape}): {rows}" for shape, rows in
+                  sorted(shapes.items(), key=lambda item: -item[1]) if rows >= MIN_SEGMENT_ROWS]
         utms = [_derived(table, f) for f in ("utm_source", "utm_medium", "utm_campaign", "utm_content", "utm_term")]
         cursor.execute(f"SELECT COUNT_IF({' OR '.join(EMAIL_LIKE_SQL.format(u) for u in utms)}) FROM {source}", params)
         lines.append(f"rows with an email-like UTM value (nulled by the load): {cursor.fetchone()[0]}")
