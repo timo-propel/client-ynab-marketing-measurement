@@ -117,7 +117,7 @@ class Table:
 
     @property
     def utm_columns(self) -> tuple[str, ...]:
-        """UTM text, where an email-like value is nulled and counted (JOB-003, Timo, 25 Dec 2026)."""
+        """UTM text, where an email-like (JOB-003, Timo, 25 Dec 2026) or IP-like value is nulled and counted."""
         return tuple(name for name in self.text_columns if "utm" in name.split("_"))
 
     @property
@@ -355,15 +355,17 @@ def forbidden_text(table: Table, batch: pa.Table) -> str | None:
     return None
 
 
-NULLED_UTMS = "email_like_utm_nulled"
+NULLED_UTMS = "personal_utm_nulled"
 
 
-def null_email_utms(table: Table, batch: pa.Table, stats: dict[str, int] | None) -> pa.Table:
-    """An email-like UTM value becomes null and is counted instead of failing the run,
+def null_personal_utms(table: Table, batch: pa.Table, stats: dict[str, int] | None) -> pa.Table:
+    """An email-like or IP-like UTM value becomes null and is counted instead of failing the run,
     so one newsletter link can't stop every daily load. Only the count is kept."""
     for name in table.utm_columns:
         column = batch.column(name)
-        hits = pc.fill_null(pc.match_substring_regex(column, EMAIL_LIKE), False)
+        hits = pc.or_(pc.or_(pc.match_substring_regex(column, EMAIL_LIKE), pc.match_substring_regex(column, IPV4)),
+                      pc.match_substring_regex(column, IPV6))
+        hits = pc.fill_null(hits, False)
         nulled = pc.sum(hits).as_py() or 0
         if nulled:
             index = batch.column_names.index(name)
@@ -380,7 +382,7 @@ def convert_batch(table: Table, batch: pa.Table, stats: dict[str, int] | None = 
         raise LoadError("SOURCE_SHAPE_INVALID")
     converted = pa.table([_cast(batch.column(i), column) for i, column in enumerate(table.columns)],
                          schema=arrow_schema(table))
-    converted = null_email_utms(table, converted, stats)
+    converted = null_personal_utms(table, converted, stats)
     if code := forbidden_text(table, converted):
         raise LoadError(code)
     return converted

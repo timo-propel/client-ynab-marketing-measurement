@@ -320,7 +320,7 @@ class FileSource:
 
     def batches(self, table: Table, window: Window, stats: dict[str, int]) -> Iterator[pa.Table]:
         manifest = self.manifest(table)
-        # The runner nulled and counted email-like UTMs; the count travels in the manifest.
+        # The runner nulled and counted email-like and IP-like UTMs; the count travels in the manifest.
         nulled = (manifest.get("stats") or {}).get(NULLED_UTMS, 0)
         if not isinstance(nulled, int) or isinstance(nulled, bool) or nulled < 0:
             raise LoadError("SYNC_MANIFEST_INVALID")
@@ -361,7 +361,7 @@ def summary(results: Sequence[dict]) -> str:
         span = f" {window['from']}..{window['to']}" if window else " snapshot"
         parts.append(f"{item['table']}{span}: {item['rows']} rows, {item['days']} days, "
                      f"{item['days_not_matching_snowflake']} days not matching Snowflake, "
-                     f"{item[NULLED_UTMS]} email-like UTM values nulled")
+                     f"{item[NULLED_UTMS]} email- or IP-like UTM values nulled")
     return "; ".join(parts)
 
 
