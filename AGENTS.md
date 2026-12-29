@@ -27,7 +27,7 @@ Folders and names follow Prosper's dbt conventions, so both clients read the sam
 |---|---|---|---|
 | `models/staging/<source>/` | `staging`, views | `stg_<source>__<entity>` | Casts and renames of one declared source |
 | `models/activities/` | `core`, tables | `act_user__<activity>`, `user_stream` | Activity Schema v2 activities from the `activity_stream` macro, and their union |
-| `models/core/` | `core`, tables | `dim_<entity>` | Entities |
+| `models/core/` | `core`, tables | `dim_<entity>`, `id_<what it maps>` | Entities, and the identity bridge from hashed identifiers to users (JOB-007) |
 | `models/touchpoint/` | `core`, tables | `touchpoint_spine`, `touchpoints`, `touchpoint_<what it adds>` | Touchpoints and their channel classification (JOB-008) |
 | `models/reporting/` | `reporting`, tables | `<subject>_<grain>`, no `analytics_` prefix | Reporting models for an approved need |
 

@@ -7,6 +7,7 @@ profile: ynab
 model-paths: ["models"]
 macro-paths: ["macros"]
 test-paths: ["tests"]
+seed-paths: ["seeds"]
 clean-targets: ["target", "dbt_packages"]
 
 vars:
@@ -29,6 +30,7 @@ vars:
     - act_user__app_subscription_canceled
     - act_user__app_apple_subscription_lapsed
     - act_user__app_subscription_status_changed
+    - act_user__identifier_linked
   # YNAB's agreed trial conversion window (D1, glossary).
   trial_conversion_window_days: 42
   # A paid row that begins more than this many days after every earlier paid
@@ -72,5 +74,7 @@ seeds:
       +column_types: {rule_id: string, rule_version: int64, rule_set: string, priority: int64, channel_key: string, ad_platform: string, is_active: bool, description: string}
     ref_channel_rule_conditions:
       +column_types: {rule_id: string, field: string, operator: string, pattern: string}
+    ref_identity_match_methods:
+      +column_types: {identifier_type: string, match_method: string, precedence: int64, confidence: string, description: string}
     ref_initiatives:
       +column_types: {initiative_id: string, initiative_name: string, campaign_pattern: string, starts_on: date, ends_on: date, is_active: bool, description: string}

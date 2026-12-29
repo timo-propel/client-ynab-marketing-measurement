@@ -61,6 +61,107 @@ models:
       - name: previous_period_ended_at
         description: For a paid row, the latest end of the user's earlier paid rows; NULL when there is none or one is still open.
 
+  - name: id_identifier_evidence
+    description: >
+      Every sighting of a hashed identifier (app_user_id, amplitude_id, device_id) rolled up per
+      identifier, match method and candidate key. Rows with a candidate key are linking evidence
+      for that candidate; observed rows carry none. id_user_identifiers decides between them.
+    columns:
+      - name: evidence_id
+        description: "MD5 of identifier type, value, method and candidate key."
+        data_tests: [unique, not_null]
+      - name: identifier_id
+        description: "MD5 of identifier type and value; joins id_user_identifiers."
+        data_tests: [not_null]
+      - name: identifier_type
+        description: "The namespace: app_user_id, amplitude_id or device_id."
+        data_tests:
+          - accepted_values:
+              arguments: {values: [app_user_id, amplitude_id, device_id]}
+      - name: identifier_value
+        description: "The hashed identifier as landed."
+        data_tests: [not_null]
+      - name: match_method
+        description: "observed, or a method in ref_identity_match_methods."
+        data_tests: [not_null]
+      - name: candidate_key
+        description: >
+          The user the evidence names; for a merge or shared device whose own user is not exactly
+          one known user, the merge target (amplitude_id|<id>) or device (device_id|<id>). NULL for
+          observed rows.
+      - name: candidate_customer
+        description: "The known user (dim_users.customer) the candidate key names; NULL when it names none."
+      - name: source_tables
+        description: "Landing tables the sightings came from, sorted and comma-separated."
+      - name: sighting_count
+        description: "Source rows behind this evidence row."
+      - name: first_seen_at
+        description: "Earliest sighting; for a merge, when Amplitude merged; for a shared device, when both the visitor and the device's user had been seen."
+      - name: last_seen_at
+        description: "Latest sighting."
+
+  - name: id_user_identifiers
+    description: >
+      The identifier -> person bridge (JOB-007): one row per hashed identifier per namespace, with
+      the YNAB user it belongs to or NULL, why, the deciding method and its strength, and when the
+      link became observable. The best method with evidence decides (ref_identity_match_methods);
+      exactly one known user resolves it, two are a tie. activity_stream reads it to give anonymous
+      Amplitude activity its user.
+    columns:
+      - name: identifier_id
+        description: "MD5 of identifier type and value."
+        data_tests: [unique, not_null]
+      - name: identifier_type
+        description: "app_user_id, amplitude_id or device_id."
+        data_tests:
+          - not_null
+          - accepted_values:
+              arguments: {values: [app_user_id, amplitude_id, device_id]}
+      - name: identifier_value
+        description: "The hashed identifier; unique per identifier_type."
+        data_tests: [not_null]
+      - name: customer
+        description: "The YNAB user (dim_users.customer); NULL unless resolution_status is resolved."
+        data_tests:
+          - not_null:
+              config: {where: "resolution_status = 'resolved'"}
+          - relationships:
+              arguments: {to: ref('dim_users'), field: customer}
+      - name: resolution_status
+        description: "resolved, ambiguous (a tie at the best method) or unresolved."
+        data_tests:
+          - not_null
+          - accepted_values:
+              arguments: {values: [resolved, ambiguous, unresolved]}
+      - name: resolution_reason
+        description: "unique_candidate, tie, candidate_not_a_person (the candidate is no known user) or no_linking_evidence."
+        data_tests:
+          - not_null
+          - accepted_values:
+              arguments: {values: [unique_candidate, tie, candidate_not_a_person, no_linking_evidence]}
+      - name: match_method
+        description: "The best method with evidence; NULL without linking evidence."
+      - name: match_confidence
+        description: "deterministic, strong or weak, from ref_identity_match_methods."
+      - name: candidate_count
+        description: "Distinct candidates at the deciding method; 0 without linking evidence."
+        data_tests: [not_null]
+      - name: has_conflicting_evidence
+        description: "A weaker method names another candidate than the winner."
+        data_tests: [not_null]
+      - name: evidence_id
+        description: "The deciding id_identifier_evidence row; the observed row without linking evidence; NULL for a tie."
+      - name: source_tables
+        description: "Landing tables the identifier was seen in."
+      - name: sighting_count
+        description: "Source rows behind all its evidence."
+      - name: first_seen_at
+        description: "Earliest sighting of the identifier in any source."
+      - name: last_seen_at
+        description: "Latest sighting."
+      - name: first_linked_at
+        description: "Earliest sighting of the deciding evidence, when the link became observable; NULL unless resolved."
+
 unit_tests:
   - name: dim_subscriptions_period_kinds
     description: >
@@ -98,3 +199,83 @@ unit_tests:
         - {subscription_id: a6, period_kind: continuation, previous_period_ended_at: null}
         - {subscription_id: g1, period_kind: null, previous_period_ended_at: null}
         - {subscription_id: g2, period_kind: null, previous_period_ended_at: null}
+
+  - name: id_identifier_evidence_amplitude_links
+    description: >
+      JOB-007 AC4: one user (u1) whose own Amplitude ID (a1) comes from DIM_USERS and an event,
+      plus two anonymous devices (a2 laptop, a3 phone) Amplitude merged into a1 later; both
+      merges name u1. An anonymous visitor (a4) on u1's device d1 takes u1 by shared device, from
+      when d1's user was first seen. An event of a user DIM_USERS lacks (u9) and a merge into an
+      ID with no user (a7) name no known user.
+    model: id_identifier_evidence
+    given:
+      - input: ref('stg_snowflake__users')
+        rows:
+          - {user_id: u1, amplitude_id: a1, last_device_id: d1, created_at: '2026-03-01 12:00:00', last_activity_at: '2026-03-20 00:00:00'}
+      - input: ref('stg_snowflake__amplitude_events')
+        rows:
+          - {amplitude_id: a2, device_id: d2, user_id: null, event_at: '2026-02-20 10:00:00'}
+          - {amplitude_id: a3, device_id: d3, user_id: null, event_at: '2026-02-25 10:00:00'}
+          - {amplitude_id: a1, device_id: d1, user_id: u1, event_at: '2026-03-01 12:01:00'}
+          - {amplitude_id: a4, device_id: d1, user_id: null, event_at: '2026-02-10 09:00:00'}
+          - {amplitude_id: a5, device_id: d5, user_id: u9, event_at: '2026-03-02 00:00:00'}
+      - input: ref('stg_snowflake__amplitude_merge_ids')
+        rows:
+          - {merged_amplitude_id: a2, amplitude_id: a1, merged_at: '2026-03-05 00:00:00'}
+          - {merged_amplitude_id: a3, amplitude_id: a1, merged_at: '2026-03-10 00:00:00'}
+          - {merged_amplitude_id: a6, amplitude_id: a7, merged_at: '2026-03-11 00:00:00'}
+    expect:
+      rows:
+        - {identifier_type: app_user_id, identifier_value: u1, match_method: user_id, candidate_key: u1, candidate_customer: u1, sighting_count: 1, first_seen_at: '2026-03-01 12:00:00'}
+        - {identifier_type: amplitude_id, identifier_value: a1, match_method: ynab_user_record, candidate_key: u1, candidate_customer: u1, sighting_count: 1, first_seen_at: '2026-03-01 12:00:00'}
+        - {identifier_type: amplitude_id, identifier_value: a1, match_method: amplitude_event_user, candidate_key: u1, candidate_customer: u1, sighting_count: 1, first_seen_at: '2026-03-01 12:01:00'}
+        - {identifier_type: amplitude_id, identifier_value: a1, match_method: observed, candidate_key: null, candidate_customer: null, sighting_count: 2, first_seen_at: '2026-03-05 00:00:00'}
+        - {identifier_type: amplitude_id, identifier_value: a2, match_method: observed, candidate_key: null, candidate_customer: null, sighting_count: 1, first_seen_at: '2026-02-20 10:00:00'}
+        - {identifier_type: amplitude_id, identifier_value: a2, match_method: amplitude_merge, candidate_key: u1, candidate_customer: u1, sighting_count: 1, first_seen_at: '2026-03-05 00:00:00'}
+        - {identifier_type: amplitude_id, identifier_value: a3, match_method: observed, candidate_key: null, candidate_customer: null, sighting_count: 1, first_seen_at: '2026-02-25 10:00:00'}
+        - {identifier_type: amplitude_id, identifier_value: a3, match_method: amplitude_merge, candidate_key: u1, candidate_customer: u1, sighting_count: 1, first_seen_at: '2026-03-10 00:00:00'}
+        - {identifier_type: amplitude_id, identifier_value: a4, match_method: observed, candidate_key: null, candidate_customer: null, sighting_count: 1, first_seen_at: '2026-02-10 09:00:00'}
+        - {identifier_type: amplitude_id, identifier_value: a4, match_method: amplitude_shared_device, candidate_key: u1, candidate_customer: u1, sighting_count: 1, first_seen_at: '2026-03-01 12:01:00'}
+        - {identifier_type: amplitude_id, identifier_value: a5, match_method: amplitude_event_user, candidate_key: u9, candidate_customer: null, sighting_count: 1, first_seen_at: '2026-03-02 00:00:00'}
+        - {identifier_type: amplitude_id, identifier_value: a6, match_method: amplitude_merge, candidate_key: 'amplitude_id|a7', candidate_customer: null, sighting_count: 1, first_seen_at: '2026-03-11 00:00:00'}
+        - {identifier_type: amplitude_id, identifier_value: a7, match_method: observed, candidate_key: null, candidate_customer: null, sighting_count: 1, first_seen_at: '2026-03-11 00:00:00'}
+        - {identifier_type: device_id, identifier_value: d1, match_method: amplitude_event_user, candidate_key: u1, candidate_customer: u1, sighting_count: 1, first_seen_at: '2026-03-01 12:01:00'}
+        - {identifier_type: device_id, identifier_value: d1, match_method: ynab_user_last_device, candidate_key: u1, candidate_customer: u1, sighting_count: 1, first_seen_at: '2026-03-20 00:00:00'}
+        - {identifier_type: device_id, identifier_value: d1, match_method: observed, candidate_key: null, candidate_customer: null, sighting_count: 1, first_seen_at: '2026-02-10 09:00:00'}
+        - {identifier_type: device_id, identifier_value: d2, match_method: observed, candidate_key: null, candidate_customer: null, sighting_count: 1, first_seen_at: '2026-02-20 10:00:00'}
+        - {identifier_type: device_id, identifier_value: d3, match_method: observed, candidate_key: null, candidate_customer: null, sighting_count: 1, first_seen_at: '2026-02-25 10:00:00'}
+        - {identifier_type: device_id, identifier_value: d5, match_method: amplitude_event_user, candidate_key: u9, candidate_customer: null, sighting_count: 1, first_seen_at: '2026-03-02 00:00:00'}
+
+  - name: id_user_identifiers_precedence
+    description: >
+      The real seed's precedence: YNAB's record beats an event naming someone else (conflict
+      flagged); a merge beats a shared device; a tie at the best method is not broken by weaker
+      evidence; a merge into an ID without a user blocks the weaker shared device; observed only
+      and a method missing from the seed never link.
+    model: id_user_identifiers
+    given:
+      # No rows, so dbt reads the real seed.
+      - input: ref('ref_identity_match_methods')
+      - input: ref('id_identifier_evidence')
+        rows:
+          - {evidence_id: e1, identifier_id: i1, identifier_type: amplitude_id, identifier_value: x1, match_method: ynab_user_record, candidate_key: u1, candidate_customer: u1, source_tables: dim_users, sighting_count: 1, first_seen_at: '2026-03-01 00:00:00', last_seen_at: '2026-03-01 00:00:00'}
+          - {evidence_id: e2, identifier_id: i1, identifier_type: amplitude_id, identifier_value: x1, match_method: amplitude_event_user, candidate_key: u2, candidate_customer: u2, source_tables: stg_amplitude_events, sighting_count: 3, first_seen_at: '2026-02-01 00:00:00', last_seen_at: '2026-03-02 00:00:00'}
+          - {evidence_id: e3, identifier_id: i2, identifier_type: amplitude_id, identifier_value: x2, match_method: amplitude_merge, candidate_key: u1, candidate_customer: u1, source_tables: amplitude_merge_ids, sighting_count: 1, first_seen_at: '2026-03-05 00:00:00', last_seen_at: '2026-03-05 00:00:00'}
+          - {evidence_id: e4, identifier_id: i2, identifier_type: amplitude_id, identifier_value: x2, match_method: amplitude_shared_device, candidate_key: u3, candidate_customer: u3, source_tables: stg_amplitude_events, sighting_count: 1, first_seen_at: '2026-02-01 00:00:00', last_seen_at: '2026-02-01 00:00:00'}
+          - {evidence_id: e5, identifier_id: i3, identifier_type: amplitude_id, identifier_value: x3, match_method: amplitude_event_user, candidate_key: u1, candidate_customer: u1, source_tables: stg_amplitude_events, sighting_count: 1, first_seen_at: '2026-03-01 00:00:00', last_seen_at: '2026-03-01 00:00:00'}
+          - {evidence_id: e6, identifier_id: i3, identifier_type: amplitude_id, identifier_value: x3, match_method: amplitude_event_user, candidate_key: u2, candidate_customer: u2, source_tables: stg_amplitude_events, sighting_count: 1, first_seen_at: '2026-03-02 00:00:00', last_seen_at: '2026-03-02 00:00:00'}
+          - {evidence_id: e7, identifier_id: i3, identifier_type: amplitude_id, identifier_value: x3, match_method: amplitude_shared_device, candidate_key: u1, candidate_customer: u1, source_tables: stg_amplitude_events, sighting_count: 1, first_seen_at: '2026-03-01 00:00:00', last_seen_at: '2026-03-01 00:00:00'}
+          - {evidence_id: e8, identifier_id: i4, identifier_type: amplitude_id, identifier_value: x4, match_method: amplitude_merge, candidate_key: 'amplitude_id|x9', candidate_customer: null, source_tables: amplitude_merge_ids, sighting_count: 1, first_seen_at: '2026-03-05 00:00:00', last_seen_at: '2026-03-05 00:00:00'}
+          - {evidence_id: e9, identifier_id: i4, identifier_type: amplitude_id, identifier_value: x4, match_method: amplitude_shared_device, candidate_key: u1, candidate_customer: u1, source_tables: stg_amplitude_events, sighting_count: 1, first_seen_at: '2026-03-01 00:00:00', last_seen_at: '2026-03-01 00:00:00'}
+          - {evidence_id: e10, identifier_id: i5, identifier_type: amplitude_id, identifier_value: x5, match_method: observed, candidate_key: null, candidate_customer: null, source_tables: stg_amplitude_events, sighting_count: 4, first_seen_at: '2026-01-01 00:00:00', last_seen_at: '2026-01-04 00:00:00'}
+          - {evidence_id: e11, identifier_id: i6, identifier_type: device_id, identifier_value: y6, match_method: amplitude_event_user, candidate_key: u1, candidate_customer: u1, source_tables: stg_amplitude_events, sighting_count: 2, first_seen_at: '2026-03-01 00:00:00', last_seen_at: '2026-03-03 00:00:00'}
+          - {evidence_id: e12, identifier_id: i7, identifier_type: amplitude_id, identifier_value: x7, match_method: fixture_method_not_in_seed, candidate_key: u1, candidate_customer: u1, source_tables: stg_amplitude_events, sighting_count: 1, first_seen_at: '2026-03-01 00:00:00', last_seen_at: '2026-03-01 00:00:00'}
+    expect:
+      rows:
+        - {identifier_id: i1, customer: u1, resolution_status: resolved, resolution_reason: unique_candidate, match_method: ynab_user_record, match_confidence: deterministic, candidate_count: 1, has_conflicting_evidence: true, evidence_id: e1, first_linked_at: '2026-03-01 00:00:00'}
+        - {identifier_id: i2, customer: u1, resolution_status: resolved, resolution_reason: unique_candidate, match_method: amplitude_merge, match_confidence: strong, candidate_count: 1, has_conflicting_evidence: true, evidence_id: e3, first_linked_at: '2026-03-05 00:00:00'}
+        - {identifier_id: i3, customer: null, resolution_status: ambiguous, resolution_reason: tie, match_method: amplitude_event_user, match_confidence: deterministic, candidate_count: 2, has_conflicting_evidence: false, evidence_id: null, first_linked_at: null}
+        - {identifier_id: i4, customer: null, resolution_status: unresolved, resolution_reason: candidate_not_a_person, match_method: amplitude_merge, match_confidence: strong, candidate_count: 1, has_conflicting_evidence: true, evidence_id: e8, first_linked_at: null}
+        - {identifier_id: i5, customer: null, resolution_status: unresolved, resolution_reason: no_linking_evidence, match_method: null, match_confidence: null, candidate_count: 0, has_conflicting_evidence: false, evidence_id: e10, first_linked_at: null}
+        - {identifier_id: i6, customer: u1, resolution_status: resolved, resolution_reason: unique_candidate, match_method: amplitude_event_user, match_confidence: strong, candidate_count: 1, has_conflicting_evidence: false, evidence_id: e11, first_linked_at: '2026-03-01 00:00:00'}
+        - {identifier_id: i7, customer: null, resolution_status: unresolved, resolution_reason: no_linking_evidence, match_method: null, match_confidence: null, candidate_count: 0, has_conflicting_evidence: false, evidence_id: null, first_linked_at: null}

@@ -1,0 +1,8 @@
+identifier_type,match_method,precedence,confidence,description
+app_user_id,user_id,0,deterministic,"The identifier is the person key itself: the hashed YNAB user ID of a DIM_USERS row (D4)."
+amplitude_id,ynab_user_record,10,deterministic,"YNAB's DIM_USERS row names the Amplitude ID as the user's own."
+amplitude_id,amplitude_event_user,20,deterministic,"An Amplitude event carries both the Amplitude ID and the YNAB user ID: Amplitude was told who the user is."
+amplitude_id,amplitude_merge,30,strong,"Amplitude merged the Amplitude ID into another (MERGE_IDS_211694), and that one belongs to exactly one user by the two methods above. This is how an anonymous device that later logs in joins its user."
+amplitude_id,amplitude_shared_device,40,weak,"An event without a user ID carries the Amplitude ID and a device ID, and that device belongs to exactly one user by its own events or DIM_USERS. Catches devices Amplitude did not merge; a device used by two users links no one."
+device_id,amplitude_event_user,10,strong,"An Amplitude event carries both the device ID and the YNAB user ID. Strong, not deterministic: a device can be shared, and two users on one device are a tie."
+device_id,ynab_user_last_device,20,strong,"YNAB's DIM_USERS row names the device as the user's last device."
