@@ -41,6 +41,7 @@ Decided by: Timo Dechau, 25 Dec 2026.
 
 | Stage (ordered) | Attribution target | Source of truth | Re-conversion (D10) |
 |---|---|---|---|
+| 29 Dec 2026 | D2, website events Jan–May 2025 | "cover the months before page views carried UTMs" → overlap with page views; JOB-006 counts each visit once | JOB-004's report: `[Amplitude] Page Viewed` starts on 1 Jan 2025 |
 | `trial_started` | yes | `DIM_USERS.CREATED_AT` (account creation) | once per user |
 | `subscription_started` | **yes, main target** | first paid `ACTIVATED_AT` per user, and each reactivation, in `SUBSCRIPTIONS` (`TYPE` paid or web) | again after a lapse |
 | `subscription_renewed` | no, reporting only | web and Google: a new period on the same row; Apple: a new row that follows the previous period without a gap | every period |
@@ -71,7 +72,7 @@ Included as activities (JOB-006), and outside the attribution spine unless a rul
 What JOB-004 loads from `STG_AMPLITUDE_EVENTS`:
 
 - **`[Amplitude] Page Viewed` only where an event property holds a UTM or click ID, or the referring domain is not YNAB's own.** From `EVENT_PROPERTIES` it takes only `utm_source`, `utm_medium`, `utm_campaign`, `utm_content`, `utm_term`, `referring_domain`, `[Amplitude] Page Domain` and `[Amplitude] Page Path`. It never takes the full URL, the full referrer, or the page title. Click IDs load as flags (`has_gclid`, `has_fbclid`, `has_ttclid`), because no ad platform data links to them.
-- **For January to May 2025, YNAB's website events** (`Viewed Home`, `Viewed Pricing`, `Viewed 34 Day Trial`, `Viewed Prospect Landing Page`) where `EVENT_UTM_SOURCE` is set. These cover the months before page views carried UTMs.
+- **For January to May 2025, YNAB's website events** (`Viewed Home`, `Viewed Pricing`, `Viewed 34 Day Trial`, `Viewed Prospect Landing Page`) where `EVENT_UTM_SOURCE` is set. Filtered page views also exist from 1 Jan 2025 (JOB-004 report, 29 Dec 2026), so the two overlap for these five months: `Viewed Home` alone is 650,000–910,000 rows a month, against 280,000–540,000 filtered page views. JOB-006 counts one visit once, preferring the page view, and uses a website event only when no page view with a source falls in the same visit.
 - **The 10 low-volume funnel events above,** in full: about 400,000 events a month.
 - **No `session_start`, `session_end` or `[Amplitude] Application Installed`.** That drops about 20 million events a month.
 - **History from 1 Jan 2025.** The longest lookback is 72 days (D6), and the Apple gap counts start in January 2025.
