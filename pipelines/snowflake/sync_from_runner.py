@@ -152,7 +152,7 @@ def text_check(connection, tables, windows) -> tuple[list[str], str | None]:
     so every hit shows in one quick run instead of hours into the sync. Numbers only."""
     lines, first = [], None
     for table in tables:
-        columns = [c for c in table.text_columns if c not in table.utm_columns]  # UTMs are nulled, not stopped on
+        columns = [c for c in table.text_columns if c not in table.utm_columns]  # flagged UTM values are nulled, not stopped on
         if table.skipped or not columns:
             continue
         query, params = snowflake_select(table, windows[table.name])

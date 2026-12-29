@@ -213,18 +213,22 @@ class Events(unittest.TestCase):
         self.assertEqual(out.column("page_path")[0].as_py(), "/invite/:token")
         self.assertTrue(out.column("has_gclid")[0].as_py())
 
-    def test_an_email_in_a_utm_is_nulled_and_counted(self):
+    def test_an_email_or_ip_in_a_utm_is_nulled_and_counted(self):
         base = {c.name: None for c in self.events.columns} | {"event_time": datetime(2026, 12, 1)}
         rows = [base | {"utm_term": "a.b@example.com", "utm_source": "newsletter"},
                 base | {"event_utm_source": "x see c.d@example.org", "utm_term": "budget"},
-                base | {"utm_term": None}]
+                base | {"utm_term": None, "utm_source": " 203.0.113.9 ", "utm_medium": "v1.2.3"},
+                base | {"initial_utm_source": "2001:db8::1", "utm_campaign": "spring-2026"}]
         stats = {}
         out = t.convert_batch(self.events, snowflake_batch(self.events, rows), stats)
-        self.assertEqual(stats, {"email_like_utm_nulled": 2})
-        self.assertEqual(out.column("utm_term").to_pylist(), [None, "budget", None])
-        self.assertEqual(out.column("utm_source").to_pylist(), ["newsletter", None, None])  # rest of the row kept
-        self.assertEqual(out.column("event_utm_source").to_pylist(), [None, None, None])
-        self.assertEqual(out.num_rows, 3)
+        self.assertEqual(stats, {"personal_utm_nulled": 4})
+        self.assertEqual(out.column("utm_term").to_pylist(), [None, "budget", None, None])
+        self.assertEqual(out.column("utm_source").to_pylist(), ["newsletter", None, None, None])  # rest of the row kept
+        self.assertEqual(out.column("utm_medium").to_pylist(), [None, None, "v1.2.3", None])  # versions aren't IPs
+        self.assertEqual(out.column("initial_utm_source").to_pylist(), [None, None, None, None])
+        self.assertEqual(out.column("utm_campaign").to_pylist(), [None, None, None, "spring-2026"])
+        self.assertEqual(out.column("event_utm_source").to_pylist(), [None, None, None, None])
+        self.assertEqual(out.num_rows, 4)
 
     def test_an_email_outside_utms_still_fails_the_run(self):
         row = {c.name: None for c in self.events.columns} | {"event_time": datetime(2026, 12, 1),
@@ -325,7 +329,7 @@ class SyncFiles(unittest.TestCase):
         stats = {}
         for batch in source.batches(self.merges, self.window, stats):
             t.count_days(self.merges, batch, read)
-        self.assertEqual(stats, {"email_like_utm_nulled": 0})
+        self.assertEqual(stats, {"personal_utm_nulled": 0})
         self.assertEqual(read, {"2026-12-01": 1, "2026-12-02": 2})
         self.assertEqual(source.day_counts(self.merges, self.window), read)
         self.assertFalse(any(name.startswith("/") or ".." in name for name in bucket.objects))
