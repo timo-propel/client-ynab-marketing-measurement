@@ -199,6 +199,8 @@ class Events(unittest.TestCase):
         self.assertEqual(t.clean_domain("news.example.org:443"), "news.example.org")
         self.assertIsNone(t.clean_domain("203.0.113.9"))
         self.assertIsNone(t.clean_domain("[2001:db8::1]"))
+        for shaped in ("010.000.000.001", "999.1.1.1:8080", "fe80::1%eth0"):  # not valid addresses, but IP-shaped
+            self.assertIsNone(t.clean_domain(shaped))
         self.assertIsNone(t.clean_domain("  "))
 
     def test_a_page_view_batch_converts_with_masked_path(self):
