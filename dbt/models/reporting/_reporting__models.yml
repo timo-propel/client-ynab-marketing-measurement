@@ -53,3 +53,67 @@ models:
         tests: [not_null]
       - name: unmapped_share
         description: (unmapped_count + no_touch_count) / total_count.
+  - name: identity_resolution_monthly
+    description: >
+      How much of the journey before a conversion identity resolution lets attribution see
+      (JOB-007 AC3, AC4), per conversion month and conversion. with_web_session and
+      with_amplitude_activity count conversions whose user stream holds a web session, or any
+      Amplitude activity, before the conversion within D6's lookback (30 days before a trial
+      start; for a subscription start, from 30 days before the trial start). For trial starts,
+      with_pre_signup_visitor counts users with an Amplitude ID resolved to them and seen before
+      sign-up, split by merge and shared device; NULL for subscription starts. Shares divide by
+      conversions.
+    columns:
+      - name: month
+        description: First day of the conversion's month (UTC).
+        data_tests: [not_null]
+      - name: conversion
+        description: trial_started or subscription_started.
+        data_tests:
+          - not_null
+          - accepted_values:
+              arguments: {values: [trial_started, subscription_started]}
+      - name: conversions
+        data_tests: [not_null]
+      - name: with_web_session
+      - name: with_amplitude_activity
+      - name: with_pre_signup_visitor
+      - name: with_merged_pre_signup_visitor
+      - name: with_shared_device_pre_signup_visitor
+      - name: share_with_web_session
+      - name: share_with_amplitude_activity
+      - name: share_with_pre_signup_visitor
+
+unit_tests:
+  - name: identity_resolution_monthly_windows
+    description: >
+      A trial with a merged visitor's session 9 days before counts; one whose only session is 63
+      days before doesn't, but its own pre-signup Amplitude ID still counts for AC4; a
+      subscription start counts a session from before the trial, inside 30 days of the trial
+      start; an Amplitude ID first seen after sign-up isn't pre-signup.
+    model: identity_resolution_monthly
+    given:
+      - input: ref('user_stream')
+        rows:
+          - {activity_id: t1, activity: trial_started, customer: u1, ts: '2026-03-01 12:00:00', _source_table: dim_users}
+          - {activity_id: w1, activity: web_session_started, customer: u1, ts: '2026-02-20 10:00:00', _source_table: stg_amplitude_events}
+          - {activity_id: s1, activity: subscription_started, customer: u1, ts: '2026-04-01 00:00:00', _source_table: dim_subscriptions}
+          - {activity_id: t2, activity: trial_started, customer: u2, ts: '2026-03-05 00:00:00', _source_table: dim_users}
+          - {activity_id: w2, activity: web_session_started, customer: u2, ts: '2026-01-01 00:00:00', _source_table: stg_amplitude_events}
+          - {activity_id: t3, activity: trial_started, customer: u3, ts: '2026-03-10 00:00:00', _source_table: dim_users}
+          - {activity_id: b3, activity: budget_created, customer: u3, ts: '2026-03-10 00:05:00', _source_table: stg_amplitude_events}
+      - input: ref('dim_users')
+        rows:
+          - {customer: u1, trial_started_at: '2026-03-01 12:00:00'}
+          - {customer: u2, trial_started_at: '2026-03-05 00:00:00'}
+          - {customer: u3, trial_started_at: '2026-03-10 00:00:00'}
+      - input: ref('id_user_identifiers')
+        rows:
+          - {identifier_type: amplitude_id, customer: u1, resolution_status: resolved, match_method: amplitude_merge, first_seen_at: '2026-02-20 10:00:00'}
+          - {identifier_type: amplitude_id, customer: u2, resolution_status: resolved, match_method: ynab_user_record, first_seen_at: '2026-01-01 00:00:00'}
+          - {identifier_type: amplitude_id, customer: u3, resolution_status: resolved, match_method: ynab_user_record, first_seen_at: '2026-03-10 00:05:00'}
+          - {identifier_type: device_id, customer: u3, resolution_status: resolved, match_method: amplitude_event_user, first_seen_at: '2026-01-01 00:00:00'}
+    expect:
+      rows:
+        - {month: '2026-03-01', conversion: trial_started, conversions: 3, with_web_session: 1, with_amplitude_activity: 1, with_pre_signup_visitor: 2, with_merged_pre_signup_visitor: 1, with_shared_device_pre_signup_visitor: 0}
+        - {month: '2026-04-01', conversion: subscription_started, conversions: 1, with_web_session: 1, with_amplitude_activity: 1, with_pre_signup_visitor: null, with_merged_pre_signup_visitor: null, with_shared_device_pre_signup_visitor: null}

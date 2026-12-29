@@ -4,8 +4,8 @@ YNAB's user stream on Activity Schema v2: one model per activity, `act_user__<ac
 
 Every row has `activity_id`, `ts` (UTC), `activity`, `customer`, `anonymous_customer_id`, `feature_json`, `revenue_impact`, `link`, `activity_occurrence` and `activity_repeated_at`, plus lineage in `_source_table` and `_source_record_id`.
 
-- `customer` is the hashed YNAB user ID (`dim_users.customer`). Amplitude activity before sign-up has none.
-- `anonymous_customer_id` is `amplitude_<hashed Amplitude ID>` on Amplitude activity and on `trial_started`, so JOB-007 can join a visitor's pre-signup sessions to the account. Until then, `activity_occurrence` counts per Amplitude ID for rows without a customer.
+- `customer` is the hashed YNAB user ID (`dim_users.customer`). Amplitude activity without a user ID takes the user its Amplitude ID resolves to in `core.id_user_identifiers` (JOB-007), so a visitor's sessions before sign-up, and those of devices Amplitude merged later, are the user's. Visitors that resolve to no one keep it NULL.
+- `anonymous_customer_id` is `amplitude_<hashed Amplitude ID>` on Amplitude activity and on `trial_started`. `activity_occurrence` counts per Amplitude ID for rows without a customer.
 - `feature_json` holds only what the activity sets. Each model lists its keys and JSON types in `meta.feature_json` (`_activities.yml`), and `tests/assert_feature_json_follows_catalog.sql` checks every row against that list.
 
 ## Activities
@@ -22,6 +22,7 @@ Every row has `activity_id`, `ts` (UTC), `activity`, `customer`, `anonymous_cust
 | `sign_up_clicked`, `create_account_clicked`, `sign_up_completed`, `app_trial_started` | Amplitude sign-up steps | event | journey; ties visitors to the account |
 | `budget_created`, `onboarding_checklist_completed` | Amplitude onboarding milestones | event | journey |
 | `app_subscription_purchased`, `app_subscription_canceled`, `app_apple_subscription_lapsed`, `app_subscription_status_changed` | Amplitude subscription events | event | journey; leads for the Apple gap |
+| `identifier_linked` | `core.id_user_identifiers`: an Amplitude ID or device resolved to the user | `first_linked_at`, the earliest sighting of the deciding evidence | identity (JOB-007) |
 
 Amplitude events that report a trial or subscription state carry an `app_` prefix. They show what the app sent, and they stay apart from the conversions, which come from account and billing rows.
 

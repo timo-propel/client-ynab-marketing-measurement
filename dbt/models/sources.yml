@@ -27,3 +27,7 @@ sources:
           (pipelines/snowflake/loads.yml), from 1 Jan 2025, with eight event_properties paths flattened.
       - name: fact_referrals
         description: YNAB's ANALYTICS_MARKETING.FACT_REFERRALS, one row per referral. Daily snapshot.
+      - name: amplitude_merge_ids
+        description: >
+          Amplitude's AMPLITUDE.MERGE_IDS_211694, one row per Amplitude ID merged into another
+          (anonymous device to known user), from 1 Jan 2021. Both IDs hashed as amplitude_id.

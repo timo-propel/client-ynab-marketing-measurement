@@ -147,3 +147,20 @@ models:
         description: When the referral was recorded.
       - name: status
         description: YNAB's referral status, lowercased.
+  - name: stg_snowflake__amplitude_merge_ids
+    description: >
+      Amplitude ID merges, one row per merge: merged_amplitude_id (typically an anonymous device)
+      was merged into amplitude_id, which keeps the user. Events keep the ID they were sent with,
+      so JOB-007's identity bridge resolves merged IDs through this table.
+    columns:
+      - name: merged_amplitude_id
+        description: Hashed Amplitude ID that was merged.
+        data_tests: [not_null]
+      - name: amplitude_id
+        description: Hashed Amplitude ID it was merged into.
+        data_tests: [not_null]
+      - name: merged_at
+        description: When the merge happened (merge_event_time, else when Amplitude received it).
+        data_tests: [not_null]
+      - name: received_at
+        description: When Amplitude's server recorded the merge; the load window column.

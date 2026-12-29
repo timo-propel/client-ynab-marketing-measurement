@@ -89,3 +89,19 @@ seeds:
         data_tests: [not_null]
       - name: is_active
         data_tests: [not_null]
+  - name: ref_identity_match_methods
+    description: >
+      The identity match methods (JOB-007): per identifier namespace, each method that links an
+      identifier to a YNAB user, its precedence (lower wins), its strength and what it rests on.
+      A method missing here never links. Changed by pull request, reviewed by Timo.
+    columns:
+      - name: identifier_type
+        data_tests: [not_null]
+      - name: match_method
+        data_tests: [not_null]
+      - name: precedence
+        data_tests: [not_null]
+      - name: confidence
+        data_tests:
+          - accepted_values:
+              arguments: {values: [deterministic, strong, weak]}
