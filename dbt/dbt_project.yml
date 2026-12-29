@@ -36,6 +36,11 @@ vars:
   subscription_lapse_grace_days: 3
   # A gap this long between a visitor's marketing page views starts a new session (D2).
   web_session_timeout_minutes: 30
+  # D6: touchpoints up to this many days before the trial start count towards it.
+  trial_lookback_days: 30
+  # Warn when more of a month's conversions than this share have no touchpoint
+  # that maps to a channel (JOB-008 open decision 1, Prosper's starting point).
+  unmapped_conversion_share_warn: 0.10
 
 models:
   ynab:
@@ -48,9 +53,24 @@ models:
     core:
       +schema: core
       +materialized: table
+    touchpoint:
+      +schema: core
+      +materialized: table
     reporting:
       +schema: reporting
       +materialized: table
     serving:
       +schema: serving
       +materialized: table
+
+seeds:
+  ynab:
+    +schema: core
+    ref_channels:
+      +column_types: {channel_key: string, channel_name: string, category: string, sort_order: int64, description: string}
+    ref_channel_rules:
+      +column_types: {rule_id: string, rule_version: int64, rule_set: string, priority: int64, channel_key: string, ad_platform: string, is_active: bool, description: string}
+    ref_channel_rule_conditions:
+      +column_types: {rule_id: string, field: string, operator: string, pattern: string}
+    ref_initiatives:
+      +column_types: {initiative_id: string, initiative_name: string, campaign_pattern: string, starts_on: date, ends_on: date, is_active: bool, description: string}

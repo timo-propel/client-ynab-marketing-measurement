@@ -1,0 +1,15 @@
+channel_key,channel_name,category,sort_order,description
+paid_search,Paid search,paid,10,"Search ads such as Google Ads. Spend paused 19 Nov 2026, restarts January 2027 (D3)."
+paid_social,Paid social,paid,20,"Social ads such as Meta. Spend paused 31 Dec 2025, restarts January 2027 (D3)."
+paid_other,Other paid media,paid,30,Placeholder for paid platforms YNAB adds in 2027 (D3).
+affiliate,Affiliates (Impact),partner,40,"Affiliate partners, mostly through Impact. Kept apart from creators so affiliates aren't undercounted (D3)."
+creator,Creators and influencers,partner,50,Creators and influencers YNAB works with (D3).
+referral_programme,Gift and referral redemptions,referral,60,YNAB's referral programme (FACT_REFERRALS) (D3).
+word_of_mouth,Word of mouth,referral,70,"A friend, family member or colleague, as users report it (D3)."
+live_events,Live events and workshops,offline,80,YNAB's live events and workshops (D3).
+press,Press and podcasts,earned,90,"Press coverage and podcasts (D3)."
+organic_social,Organic social and community,organic,100,"Unpaid social media and online communities (D3)."
+organic_search,Organic search,organic,110,Unpaid search engine results (D3).
+email,Email and newsletter,owned,120,YNAB's own emails and newsletter (D3).
+app_store,App stores (organic),organic,130,Unpaid app store discovery (D3).
+direct,Direct or unknown,direct,140,"The fallback: no rule matched the touchpoint's evidence, or the evidence says direct (D3, D13)."

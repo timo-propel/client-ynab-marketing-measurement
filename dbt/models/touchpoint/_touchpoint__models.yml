@@ -1,0 +1,380 @@
+version: 2
+
+x-id: &id {semantic_type: identifier, contains_pii: false}
+x-cat: &cat {semantic_type: categorical, contains_pii: false}
+x-ts: &ts {semantic_type: timestamp, contains_pii: false}
+x-date: &date {semantic_type: date, contains_pii: false}
+x-flag: &flag {semantic_type: boolean_flag, contains_pii: false}
+x-text: &text {semantic_type: free_text, contains_pii: false}
+
+models:
+  - name: touchpoints
+    description: >
+      One row per marketing touch, kept as the source gave it: web sessions (D2), each user's
+      first-touch UTMs from dim_users, which fill in for app sign-ups (synthetic, two seconds before
+      the trial start), survey answers (synthetic, one second before the trial start, D7) and
+      referral redemptions. Channel and initiative are in touchpoint_classification.
+    columns:
+      - name: touchpoint_id
+        description: The source model and its activity ID (first-touch UTMs, dim_users:first_touch_utm:<customer>).
+        config: {meta: *id}
+        data_tests: [unique, not_null]
+      - name: touchpoint_ts
+        description: When the touch happened, UTC; for synthetic rows, the placed time.
+        config: {meta: *ts}
+        data_tests: [not_null]
+      - name: touchpoint_date
+        description: UTC date of touchpoint_ts.
+        config: {meta: *date}
+        data_tests: [not_null]
+      - name: touchpoint_type
+        description: web_session, first_touch_utm, survey_answer or referral.
+        config: {meta: *cat}
+        data_tests:
+          - not_null
+          - accepted_values:
+              arguments: {values: ['web_session', 'first_touch_utm', 'survey_answer', 'referral']}
+      - name: rule_set
+        description: Which rules in ref_channel_rules classify it; web for sessions and first-touch UTMs.
+        config: {meta: *cat}
+        data_tests:
+          - not_null
+          - accepted_values:
+              arguments: {values: ['web', 'survey', 'referral']}
+      - name: source_system
+        description: amplitude, dim_users or fact_referrals.
+        config: {meta: *cat}
+        data_tests: [not_null]
+      - name: source_activity_model
+        description: The model the row comes from.
+        config: {meta: *cat}
+        data_tests: [not_null]
+      - name: source_event_id
+        description: activity_id of the source activity; the customer for first-touch UTMs.
+        config: {meta: *id}
+        data_tests: [not_null]
+      - name: ts_source
+        description: observed, or before_conversion for synthetic rows placed before the trial start.
+        config: {meta: *cat}
+        data_tests:
+          - not_null
+          - accepted_values:
+              arguments: {values: ['observed', 'before_conversion']}
+      - name: customer
+        description: Hashed YNAB user ID; NULL for web sessions not yet linked to a user.
+        config: {meta: *id}
+      - name: anonymous_customer_id
+        description: amplitude_<hashed Amplitude ID> where known.
+        config: {meta: *id}
+      - name: landing_page_domain
+        description: Domain of the session's first page view.
+        config: {meta: *cat}
+      - name: landing_page_path
+        description: Masked path of the session's first page view.
+        config: {meta: *cat}
+      - name: utm_source
+        description: UTM source as loaded (sessions) or the user's first-touch UTM source.
+        config: {meta: *cat}
+      - name: utm_medium
+        config: {meta: *cat}
+      - name: utm_campaign
+        config: {meta: *cat}
+      - name: utm_content
+        config: {meta: *cat}
+      - name: utm_term
+        config: {meta: *cat}
+      - name: referring_domain
+        description: Outside referring domain; ynab.com and its subdomains are dropped (D8).
+        config: {meta: *cat}
+      - name: has_gclid
+        config: {meta: *flag}
+        data_tests: [not_null]
+      - name: has_fbclid
+        config: {meta: *flag}
+        data_tests: [not_null]
+      - name: has_ttclid
+        config: {meta: *flag}
+        data_tests: [not_null]
+      - name: source_signal
+        description: click_id, utm or referrer for web rows (D13 precedence), survey or referral otherwise.
+        config: {meta: *cat}
+      - name: survey_answer
+        description: The "how did you hear about us" answer, as given.
+        config: {meta: *text}
+      - name: referral_status
+        description: The referral's status in FACT_REFERRALS.
+        config: {meta: *cat}
+
+  - name: touchpoint_classification
+    description: >
+      One row per touchpoint with one channel and at most one initiative, read from the rule seeds:
+      of the active ref_channel_rules of the touchpoint's rule_set whose conditions all hold, the
+      lowest priority decides (click ID, then UTM, then referrer, D13). A touchpoint no rule matches
+      is unmapped and falls back to direct (D13). The initiative is the active ref_initiatives row
+      whose campaign_pattern matches utm_campaign while it runs. tests/touchpoint_classification_keys_match.sql
+      checks the key set equals touchpoints'.
+    columns:
+      - name: touchpoint_id
+        config: {meta: *id}
+        data_tests: [unique, not_null]
+      - name: touchpoint_ts
+        config: {meta: *ts}
+        data_tests: [not_null]
+      - name: touchpoint_date
+        config: {meta: *date}
+        data_tests: [not_null]
+      - name: touchpoint_type
+        config: {meta: *cat}
+        data_tests: [not_null]
+      - name: rule_set
+        config: {meta: *cat}
+        data_tests: [not_null]
+      - name: customer
+        config: {meta: *id}
+      - name: anonymous_customer_id
+        config: {meta: *id}
+      - name: channel_key
+        description: The deciding rule's channel (D3); direct when no rule matched.
+        config: {meta: *cat}
+        data_tests:
+          - not_null
+          - relationships:
+              arguments: {to: ref('ref_channels'), field: channel_key}
+      - name: channel_category
+        description: The channel's category in ref_channels (paid, partner, organic and so on).
+        config: {meta: *cat}
+        data_tests: [not_null]
+      - name: channel_status
+        description: matched when a rule decided the channel, unmapped when none did.
+        config: {meta: *cat}
+        data_tests:
+          - not_null
+          - accepted_values:
+              arguments: {values: ['matched', 'unmapped']}
+      - name: channel_rule_id
+        description: The deciding rule; NULL when unmapped.
+        config: {meta: *cat}
+      - name: channel_rule_version
+        description: rule_version of the deciding rule.
+        config: {meta: *cat}
+      - name: ad_platform
+        description: >
+          The ad platform the deciding rule names, in ad_spend_daily's platform keys (google_ads, meta),
+          so spend joins its channel; NULL otherwise.
+        config: {meta: *cat}
+      - name: initiative_id
+        description: The matching initiative in ref_initiatives; NULL when none.
+        config: {meta: *cat}
+      - name: initiative_status
+        description: matched or unmapped.
+        config: {meta: *cat}
+        data_tests:
+          - not_null
+          - accepted_values:
+              arguments: {values: ['matched', 'unmapped']}
+      - name: ruleset_version
+        description: Hash of every active rule, condition and initiative; changes when any of them does.
+        config: {meta: *cat}
+        data_tests: [not_null]
+      - name: source_signal
+        config: {meta: *cat}
+      - name: utm_source
+        description: Raw value kept next to the channel (D3).
+        config: {meta: *cat}
+      - name: utm_medium
+        config: {meta: *cat}
+      - name: utm_campaign
+        config: {meta: *cat}
+      - name: referring_domain
+        config: {meta: *cat}
+      - name: survey_answer
+        config: {meta: *text}
+
+  - name: touchpoint_spine
+    description: >
+      Portable touchpoint spine, contract touchpoint-spine/1.0: one row per marketing touchpoint
+      (every row of touchpoints) or conversion touchpoint (trial_started, subscription_started), with
+      identity state, timestamp validity and provenance. Baseline only; channel mapping, attribution
+      and costs are downstream. tests/touchpoint_spine_invariants.sql checks the cross-field rules.
+    columns:
+      - name: schema_version
+        config: {meta: *cat}
+        data_tests:
+          - not_null
+          - accepted_values:
+              arguments: {values: ['touchpoint-spine/1.0']}
+      - name: touchpoint_id
+        description: The source model and activity ID; equals touchpoints.touchpoint_id for marketing rows.
+        config: {meta: *id}
+        data_tests: [unique, not_null]
+      - name: touchpoint_ts
+        description: When the touchpoint happened, UTC; NULL only when timestamp_status is missing.
+        config: {meta: *ts}
+      - name: timestamp_status
+        config: {meta: *cat}
+        data_tests:
+          - not_null
+          - accepted_values:
+              arguments: {values: ['valid', 'missing', 'invalid_source_sentinel', 'future']}
+      - name: identity_status
+        config: {meta: *cat}
+        data_tests:
+          - not_null
+          - accepted_values:
+              arguments: {values: ['anonymous_only', 'unresolved', 'ambiguous', 'resolved']}
+      - name: user_id
+        description: Hashed YNAB user ID; set only when resolved.
+        config: {meta: *id}
+        data_tests:
+          - relationships:
+              arguments: {to: ref('dim_users'), field: customer}
+              # Amplitude can name a user the latest DIM_USERS snapshot doesn't have yet.
+              config: {severity: warn}
+      - name: anon_id
+        description: amplitude_<hashed Amplitude ID> while the identity is anonymous.
+        config: {meta: *id}
+      - name: session_id
+        description: The web session's activity_id; NULL for other rows.
+        config: {meta: *id}
+      - name: is_attributable
+        config: {meta: *flag}
+        data_tests: [not_null]
+      - name: marketing_tp
+        config: {meta: *flag}
+        data_tests: [not_null]
+      - name: marketing_tp_candidate
+        description: Always false in v1; no conditional marketing rules.
+        config: {meta: *flag}
+        data_tests: [not_null]
+      - name: marketing_tp_failed_conditions
+        description: Empty outside candidates (BigQuery stores an absent array as empty).
+        config: {meta: {contains_pii: false}}
+      - name: conversion_tp
+        config: {meta: *flag}
+        data_tests: [not_null]
+      - name: conversion_tp_name
+        description: The D1 stage; present exactly when conversion_tp.
+        config: {meta: *cat}
+        data_tests:
+          - accepted_values:
+              arguments: {values: ['trial_started', 'subscription_started']}
+      - name: source_system
+        config: {meta: *cat}
+        data_tests:
+          - not_null
+          - accepted_values:
+              arguments: {values: ['amplitude', 'dim_users', 'fact_referrals', 'subscriptions']}
+      - name: source_activity_model
+        config: {meta: *cat}
+        data_tests: [not_null]
+      - name: source_event_id
+        config: {meta: *id}
+      - name: marketing_rule_id
+        description: web_session_source, user_first_touch_utm, self_reported_source or referral_redemption.
+        config: {meta: *cat}
+      - name: marketing_rule_form
+        config: {meta: *cat}
+        data_tests:
+          - accepted_values:
+              arguments: {values: ['always', 'conditional']}
+      - name: conversion_rule_id
+        config: {meta: *cat}
+      - name: definition_version
+        config: {meta: *cat}
+        data_tests: [not_null]
+      - name: definition_status
+        config: {meta: *cat}
+        data_tests:
+          - not_null
+          - accepted_values:
+              arguments: {values: ['active']}
+      - name: role_assignment_reason
+        config: {meta: *cat}
+        data_tests: [not_null]
+      - name: marketing_qualification_status
+        config: {meta: *cat}
+        data_tests:
+          - not_null
+          - accepted_values:
+              arguments: {values: ['not_candidate', 'qualified_activity', 'qualified_context', 'needs_classification']}
+      - name: has_direct_marketing_evidence
+        description: False for survey answers (self-reported) and conversions.
+        config: {meta: *flag}
+        data_tests: [not_null]
+      - name: attribution_eligible
+        description: A resolved, valid-time marketing touchpoint that is not a conversion.
+        config: {meta: *flag}
+        data_tests: [not_null]
+      - name: marketing_utm_source
+        config: {meta: *cat}
+      - name: marketing_utm_medium
+        config: {meta: *cat}
+      - name: marketing_utm_campaign
+        config: {meta: *cat}
+      - name: marketing_landing_page_path
+        description: Masked landing page path of a web session.
+        config: {meta: *cat}
+      - name: marketing_browser
+        description: Not loaded; always NULL.
+        config: {meta: *cat}
+      - name: marketing_gclid
+        description: Click IDs load only as flags (D2); always NULL.
+        config: {meta: *id}
+      - name: is_synthetic_touchpoint
+        description: True for first-touch UTMs and survey answers, whose time is placed before the trial start.
+        config: {meta: *flag}
+        data_tests: [not_null]
+
+unit_tests:
+  - name: touchpoint_classification_rule_types
+    description: >
+      One invented touchpoint per rule type against the real rule seeds: each click ID, a paid
+      UTM per platform, a click ID that beats its UTM (D13), affiliate, creator, email, organic
+      social, a referrer, a webmail referrer that isn't search, a first-touch UTM, survey answers
+      including "Facebook" (social, not press), a referral, evidence no rule matches (direct,
+      unmapped), and a campaign inside and after an initiative's dates.
+    model: touchpoint_classification
+    given:
+      - input: ref('touchpoints')
+        rows:
+          - {touchpoint_id: gclid, touchpoint_type: web_session, rule_set: web, has_gclid: true, has_fbclid: false, has_ttclid: false, utm_source: newsletter, utm_medium: email}
+          - {touchpoint_id: fbclid, touchpoint_type: web_session, rule_set: web, has_gclid: false, has_fbclid: true, has_ttclid: false}
+          - {touchpoint_id: ttclid, touchpoint_type: web_session, rule_set: web, has_gclid: false, has_fbclid: false, has_ttclid: true}
+          - {touchpoint_id: utm_google_cpc, touchpoint_type: web_session, rule_set: web, has_gclid: false, has_fbclid: false, has_ttclid: false, utm_source: Google, utm_medium: CPC}
+          - {touchpoint_id: utm_meta_paid, touchpoint_type: web_session, rule_set: web, has_gclid: false, has_fbclid: false, has_ttclid: false, utm_source: instagram, utm_medium: paid_social}
+          - {touchpoint_id: utm_impact, touchpoint_type: web_session, rule_set: web, has_gclid: false, has_fbclid: false, has_ttclid: false, utm_source: impact, utm_medium: referral}
+          - {touchpoint_id: utm_creator, touchpoint_type: web_session, rule_set: web, has_gclid: false, has_fbclid: false, has_ttclid: false, utm_source: youtube, utm_medium: influencer}
+          - {touchpoint_id: utm_email, touchpoint_type: web_session, rule_set: web, has_gclid: false, has_fbclid: false, has_ttclid: false, utm_source: braze, utm_medium: email}
+          - {touchpoint_id: utm_organic_social, touchpoint_type: web_session, rule_set: web, has_gclid: false, has_fbclid: false, has_ttclid: false, utm_source: facebook}
+          - {touchpoint_id: ref_search, touchpoint_type: web_session, rule_set: web, has_gclid: false, has_fbclid: false, has_ttclid: false, referring_domain: www.google.com}
+          - {touchpoint_id: ref_webmail, touchpoint_type: web_session, rule_set: web, has_gclid: false, has_fbclid: false, has_ttclid: false, referring_domain: mail.google.com}
+          - {touchpoint_id: first_touch, touchpoint_type: first_touch_utm, rule_set: web, has_gclid: false, has_fbclid: false, has_ttclid: false, utm_source: google, utm_medium: organic}
+          - {touchpoint_id: survey_friend, touchpoint_type: survey_answer, rule_set: survey, has_gclid: false, has_fbclid: false, has_ttclid: false, survey_answer: A friend or family member}
+          - {touchpoint_id: survey_facebook, touchpoint_type: survey_answer, rule_set: survey, has_gclid: false, has_fbclid: false, has_ttclid: false, survey_answer: Facebook}
+          - {touchpoint_id: referral, touchpoint_type: referral, rule_set: referral, has_gclid: false, has_fbclid: false, has_ttclid: false}
+          - {touchpoint_id: unmatched, touchpoint_type: web_session, rule_set: web, has_gclid: false, has_fbclid: false, has_ttclid: false, utm_source: some-partner, utm_medium: link}
+          - {touchpoint_id: in_initiative, touchpoint_type: web_session, touchpoint_date: '2027-03-10', rule_set: web, has_gclid: false, has_fbclid: false, has_ttclid: false, utm_source: facebook, utm_medium: cpc, utm_campaign: Live-Event-NYC}
+          - {touchpoint_id: after_initiative, touchpoint_type: web_session, touchpoint_date: '2027-04-10', rule_set: web, has_gclid: false, has_fbclid: false, has_ttclid: false, utm_source: facebook, utm_medium: cpc, utm_campaign: Live-Event-NYC}
+      - input: ref('ref_initiatives')
+        rows:
+          - {initiative_id: live_events_spring_2027, campaign_pattern: '^live-event', starts_on: '2027-03-01', ends_on: '2027-03-31', is_active: true}
+    expect:
+      rows:
+        - {touchpoint_id: gclid, channel_key: paid_search, channel_status: matched, channel_rule_id: web_gclid, ad_platform: google_ads}
+        - {touchpoint_id: fbclid, channel_key: paid_social, channel_status: matched, channel_rule_id: web_fbclid, ad_platform: meta}
+        - {touchpoint_id: ttclid, channel_key: paid_social, channel_status: matched, channel_rule_id: web_ttclid, ad_platform: null}
+        - {touchpoint_id: utm_google_cpc, channel_key: paid_search, channel_status: matched, channel_rule_id: web_utm_paid_search_google, ad_platform: google_ads}
+        - {touchpoint_id: utm_meta_paid, channel_key: paid_social, channel_status: matched, channel_rule_id: web_utm_paid_social_meta, ad_platform: meta}
+        - {touchpoint_id: utm_impact, channel_key: affiliate, channel_status: matched, channel_rule_id: web_utm_affiliate_source, ad_platform: null}
+        - {touchpoint_id: utm_creator, channel_key: creator, channel_status: matched, channel_rule_id: web_utm_creator_medium, ad_platform: null}
+        - {touchpoint_id: utm_email, channel_key: email, channel_status: matched, channel_rule_id: web_utm_email_medium, ad_platform: null}
+        - {touchpoint_id: utm_organic_social, channel_key: organic_social, channel_status: matched, channel_rule_id: web_utm_organic_social_source, ad_platform: null}
+        - {touchpoint_id: ref_search, channel_key: organic_search, channel_status: matched, channel_rule_id: web_referrer_search, ad_platform: null}
+        - {touchpoint_id: ref_webmail, channel_key: email, channel_status: matched, channel_rule_id: web_referrer_email, ad_platform: null}
+        - {touchpoint_id: first_touch, channel_key: organic_search, channel_status: matched, channel_rule_id: web_utm_organic_search, ad_platform: null}
+        - {touchpoint_id: survey_friend, channel_key: word_of_mouth, channel_status: matched, channel_rule_id: survey_word_of_mouth, ad_platform: null}
+        - {touchpoint_id: survey_facebook, channel_key: organic_social, channel_status: matched, channel_rule_id: survey_social, ad_platform: null}
+        - {touchpoint_id: referral, channel_key: referral_programme, channel_status: matched, channel_rule_id: referral_any, ad_platform: null}
+        - {touchpoint_id: unmatched, channel_key: direct, channel_status: unmapped, channel_rule_id: null, ad_platform: null}
+        - {touchpoint_id: in_initiative, channel_key: paid_social, channel_status: matched, channel_rule_id: web_utm_paid_social_meta, ad_platform: meta, initiative_id: live_events_spring_2027}
+        - {touchpoint_id: after_initiative, channel_key: paid_social, channel_status: matched, channel_rule_id: web_utm_paid_social_meta, ad_platform: meta, initiative_id: null}

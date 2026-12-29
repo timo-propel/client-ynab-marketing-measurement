@@ -28,3 +28,28 @@ models:
         tests: [not_null]
       - name: spend_month
         tests: [not_null]
+  - name: channel_mapping_monthly
+    description: >
+      How well the channel rules cover touchpoints and conversions, per month, subject (touchpoint or
+      conversion), segment (touchpoint_type or conversion stage) and sign-up platform (JOB-008 AC3).
+      A conversion is mapped when a touchpoint of its user in its D6 window maps to a channel,
+      unmapped when its touchpoints there don't, and no_touch when it has none. no_observed_touch_count
+      sizes the app gap: conversions without a web session or referral, since app installs carry no
+      source. tests/assert_unmapped_conversion_share_below_threshold.sql warns above the threshold.
+    columns:
+      - name: month
+        tests: [not_null]
+      - name: subject
+        tests:
+          - not_null
+          - accepted_values:
+              arguments: {values: ['touchpoint', 'conversion']}
+      - name: segment
+        tests: [not_null]
+      - name: signup_platform
+        description: web, ios, android, other or unknown; anonymous for touchpoints without a user.
+        tests: [not_null]
+      - name: total_count
+        tests: [not_null]
+      - name: unmapped_share
+        description: (unmapped_count + no_touch_count) / total_count.
