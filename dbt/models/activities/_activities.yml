@@ -170,7 +170,8 @@ unit_tests:
     description: >
       A new session starts at a visitor's first marketing page view, on a new source, on a new
       Amplitude session, and after 30 minutes without one; the old website events count with their
-      event_utm_source; funnel events don't start sessions.
+      event_utm_source, but only when no page view falls in the same visit (D2: same Amplitude
+      session, or within 30 minutes without one); funnel events don't start sessions.
     model: act_user__web_session_started
     given:
       - input: ref('stg_snowflake__amplitude_events')
@@ -183,6 +184,13 @@ unit_tests:
           - {event_id: e5, event_type: '[Amplitude] Page Viewed', event_at: '2026-03-01 12:00:00', amplitude_id: v1, amplitude_session_id: null, utm_source: newsletter, has_external_referrer: false}
           - {event_id: e6, event_type: '[Amplitude] Page Viewed', event_at: '2026-03-01 12:40:00', amplitude_id: v1, amplitude_session_id: null, utm_source: newsletter, has_external_referrer: false}
           - {event_id: e7, event_type: Viewed Home, event_at: '2025-03-01 09:00:00', amplitude_id: v2, amplitude_session_id: 300, event_utm_source: facebook, has_external_referrer: false}
+          # v3: a page view and Viewed Home of one visit (same session) count once, as the page view;
+          # Viewed Home without a session 10 minutes after a page view is the same visit too;
+          # Viewed Home in a later session of the same visitor, with no page view in it, counts.
+          - {event_id: p1, event_type: '[Amplitude] Page Viewed', event_at: '2025-03-02 09:00:00', amplitude_id: v3, amplitude_session_id: 400, utm_source: google, utm_medium: cpc, utm_campaign: brand, has_external_referrer: false}
+          - {event_id: h1, event_type: Viewed Home, event_at: '2025-03-02 09:00:01', amplitude_id: v3, amplitude_session_id: 400, event_utm_source: google, event_utm_medium: cpc, has_external_referrer: false}
+          - {event_id: h2, event_type: Viewed Home, event_at: '2025-03-02 09:10:00', amplitude_id: v3, amplitude_session_id: null, event_utm_source: google, event_utm_medium: cpc, has_external_referrer: false}
+          - {event_id: h3, event_type: Viewed Pricing, event_at: '2025-03-05 09:00:00', amplitude_id: v3, amplitude_session_id: 500, event_utm_source: google, event_utm_medium: cpc, has_external_referrer: false}
       - input: ref('id_user_identifiers')
         rows: []
     expect:
@@ -193,6 +201,8 @@ unit_tests:
         - {_source_record_id: e5, anonymous_customer_id: amplitude_v1, activity_occurrence: 4}
         - {_source_record_id: e6, anonymous_customer_id: amplitude_v1, activity_occurrence: 5}
         - {_source_record_id: e7, anonymous_customer_id: amplitude_v2, activity_occurrence: 1}
+        - {_source_record_id: p1, anonymous_customer_id: amplitude_v3, activity_occurrence: 1}
+        - {_source_record_id: h3, anonymous_customer_id: amplitude_v3, activity_occurrence: 2}
 
   - name: act_user__web_session_started_joins_user
     description: >

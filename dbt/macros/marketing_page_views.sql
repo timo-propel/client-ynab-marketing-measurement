@@ -8,6 +8,13 @@
     utm_medium. external_referring_domain drops ynab.com and its subdomains
     (D8). source_signal is the strongest signal present, by D13's precedence:
     click_id, utm, referrer.
+
+    Page views and the old website events overlap from January to May 2025, so
+    each visit counts once (D2, 29 Dec 2026): a website event is left out when
+    the same visitor has a page view in the same visit, that is the same
+    Amplitude session, or within web_session_timeout_minutes when either has
+    no session. Every loaded page view carries a source, so any page view
+    counts.
 #}
 {% macro marketing_page_views() %}
     select
@@ -35,12 +42,22 @@
             when coalesce(utm_source, event_utm_source, utm_medium, event_utm_medium, utm_campaign, utm_content, utm_term) is not null then 'utm'
             when has_external_referrer then 'referrer'
         end as source_signal
-    from {{ ref('stg_snowflake__amplitude_events') }}
-    where event_type in (
-        '[Amplitude] Page Viewed',
-        'Viewed Home',
-        'Viewed Pricing',
-        'Viewed 34 Day Trial',
-        'Viewed Prospect Landing Page'
-    )
+    from {{ ref('stg_snowflake__amplitude_events') }} as e
+    where e.event_type = '[Amplitude] Page Viewed'
+        or (
+            e.event_type in ('Viewed Home', 'Viewed Pricing', 'Viewed 34 Day Trial', 'Viewed Prospect Landing Page')
+            and not exists (
+                select 1
+                from {{ ref('stg_snowflake__amplitude_events') }} as p
+                where p.event_type = '[Amplitude] Page Viewed'
+                    and p.amplitude_id = e.amplitude_id
+                    and (
+                        p.amplitude_session_id = e.amplitude_session_id
+                        or (
+                            (p.amplitude_session_id is null or e.amplitude_session_id is null)
+                            and abs(timestamp_diff(p.event_at, e.event_at, second)) < {{ var('web_session_timeout_minutes') }} * 60
+                        )
+                    )
+            )
+        )
 {% endmacro %}
