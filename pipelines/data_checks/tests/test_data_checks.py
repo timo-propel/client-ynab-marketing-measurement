@@ -135,6 +135,8 @@ class ProduceTest(unittest.TestCase):
 
     def test_every_snowflake_table_has_freshness_and_row_volume(self):
         import yaml
+        # A comparison source only, stopped on 19 Nov 2026 (Timo, 30 Dec 2026).
+        no_freshness = {"propel-ynab-analytics.landing_snowflake.agg_daily_paid_ad_campaigns"}
         config = checks.load_config(HERE / "checks.yml")
         entries = {entry["table"]: entry["checks"] for entry in config["tables"]}
         lists = sorted((HERE.parent / "snowflake" / "field_lists").glob("*.yml"))
@@ -144,7 +146,8 @@ class ProduceTest(unittest.TestCase):
             for table in filter(None, (source.get("source"), source["destination"])):
                 with self.subTest(table=table):
                     self.assertIn(table, entries)
-                    self.assertNotEqual(entries[table]["freshness"], "not-applicable")
+                    if table not in no_freshness:
+                        self.assertNotEqual(entries[table]["freshness"], "not-applicable")
                     self.assertNotEqual(entries[table]["rowVolume"], "not-applicable")
 
 if __name__ == "__main__":
