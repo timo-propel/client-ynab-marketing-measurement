@@ -156,7 +156,8 @@ models:
     description: >
       Amplitude ID merges, one row per merge: merged_amplitude_id (typically an anonymous device)
       was merged into amplitude_id, which keeps the user. Events keep the ID they were sent with,
-      so JOB-007's identity bridge resolves merged IDs through this table.
+      so JOB-007's identity bridge resolves merged IDs through this table. The landing table names
+      them the other way round (its amplitude_id is the merged-away ID); staging swaps them.
     columns:
       - name: merged_amplitude_id
         description: Hashed Amplitude ID that was merged.
@@ -169,3 +170,21 @@ models:
         data_tests: [not_null]
       - name: received_at
         description: When Amplitude's server recorded the merge; the load window column.
+
+unit_tests:
+  - name: stg_snowflake__amplitude_merge_ids_direction
+    description: >
+      The landing table's amplitude_id is the merged-away ID and merged_amplitude_id the survivor;
+      staging swaps them, and drops self-merges and rows missing either ID.
+    model: stg_snowflake__amplitude_merge_ids
+    given:
+      - input: source('landing_snowflake', 'amplitude_merge_ids')
+        rows:
+          - {amplitude_id: device1, merged_amplitude_id: user1, merge_event_time: '2026-11-20 00:00:00', merge_server_time: '2026-11-20 00:00:05'}
+          - {amplitude_id: device2, merged_amplitude_id: user1, merge_event_time: null, merge_server_time: '2026-11-21 00:00:00'}
+          - {amplitude_id: same, merged_amplitude_id: same, merge_event_time: '2026-11-22 00:00:00', merge_server_time: '2026-11-22 00:00:00'}
+          - {amplitude_id: device3, merged_amplitude_id: null, merge_event_time: '2026-11-23 00:00:00', merge_server_time: '2026-11-23 00:00:00'}
+    expect:
+      rows:
+        - {merged_amplitude_id: device1, amplitude_id: user1, merged_at: '2026-11-20 00:00:00'}
+        - {merged_amplitude_id: device2, amplitude_id: user1, merged_at: '2026-11-21 00:00:00'}
