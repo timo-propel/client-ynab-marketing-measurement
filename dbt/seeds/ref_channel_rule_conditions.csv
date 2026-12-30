@@ -26,13 +26,13 @@ web_utm_organic_social_medium,utm_medium,regex,^(social|organic[-_ ]?social|soci
 web_utm_organic_social_source,utm_source,regex,facebook|instagram|youtube|tiktok|reddit|twitter|^x$|linkedin|pinterest|threads|discord|^fb$|^ig$
 web_utm_organic_search,utm_medium,regex,^organic$
 web_utm_app_store,utm_source,regex,app[-_ ]?store|play[-_ ]?store|google[-_ ]?play
-web_utm_direct,utm_source,regex,^\(?direct\)?$
-web_referrer_email,referring_domain,regex,^(mail\.google\.com|outlook\.(live|office)\.com|mail\.yahoo\.com)$
-web_referrer_app_store,referring_domain,regex,^(apps\.apple\.com|play\.google\.com)$
-web_referrer_search,referring_domain,regex,(^|\.)(google|bing|duckduckgo|yahoo|ecosia|baidu|yandex|brave)\.[a-z.]+$
-web_referrer_social,referring_domain,regex,(^|\.)(facebook\.com|instagram\.com|t\.co|twitter\.com|x\.com|reddit\.com|youtube\.com|tiktok\.com|linkedin\.com|lnkd\.in|pinterest\.com|threads\.net)$
+web_utm_direct,utm_source,regex,^[(]?direct[)]?$
+web_referrer_email,referring_domain,regex,^(mail[.]google[.]com|outlook[.](live|office)[.]com|mail[.]yahoo[.]com)$
+web_referrer_app_store,referring_domain,regex,^(apps[.]apple[.]com|play[.]google[.]com)$
+web_referrer_search,referring_domain,regex,(^|[.])(google|bing|duckduckgo|yahoo|ecosia|baidu|yandex|brave)[.][a-z.]+$
+web_referrer_social,referring_domain,regex,(^|[.])(facebook[.]com|instagram[.]com|t[.]co|twitter[.]com|x[.]com|reddit[.]com|youtube[.]com|tiktok[.]com|linkedin[.]com|lnkd[.]in|pinterest[.]com|threads[.]net)$
 survey_word_of_mouth,answer,regex,friend|family|co-?worker|colleague|word of mouth|spouse|partner|parent
-survey_press,answer,regex,podcast|press|\bnews\b|article|magazine|radio|\bbook\b
+survey_press,answer,regex,podcast|press|(^|[^a-z])news([^a-z]|$)|article|magazine|radio|(^|[^a-z])book([^a-z]|$)
 survey_creator,answer,regex,influencer|creator|youtuber|blogger
 survey_affiliate,answer,regex,affiliate
 survey_social,answer,regex,youtube|instagram|tiktok|facebook|reddit|twitter|social|pinterest|linkedin|threads|forum|community

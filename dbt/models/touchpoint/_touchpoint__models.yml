@@ -355,6 +355,17 @@ unit_tests:
           - {touchpoint_id: unmatched, touchpoint_type: web_session, rule_set: web, has_gclid: false, has_fbclid: false, has_ttclid: false, utm_source: some-partner, utm_medium: link}
           - {touchpoint_id: in_initiative, touchpoint_type: web_session, touchpoint_date: '2027-03-10', rule_set: web, has_gclid: false, has_fbclid: false, has_ttclid: false, utm_source: facebook, utm_medium: cpc, utm_campaign: Live-Event-NYC}
           - {touchpoint_id: after_initiative, touchpoint_type: web_session, touchpoint_date: '2027-04-10', rule_set: web, has_gclid: false, has_fbclid: false, has_ttclid: false, utm_source: facebook, utm_medium: cpc, utm_campaign: Live-Event-NYC}
+      # dbt sees only the inputs listed here. These fixtures are symlinks to the
+      # real seeds, so the test always checks the rules that ship.
+      - input: ref('ref_channel_rules')
+        format: csv
+        fixture: ref_channel_rules
+      - input: ref('ref_channel_rule_conditions')
+        format: csv
+        fixture: ref_channel_rule_conditions
+      - input: ref('ref_channels')
+        format: csv
+        fixture: ref_channels
       - input: ref('ref_initiatives')
         rows:
           - {initiative_id: live_events_spring_2027, campaign_pattern: '^live-event', starts_on: '2027-03-01', ends_on: '2027-03-31', is_active: true}
