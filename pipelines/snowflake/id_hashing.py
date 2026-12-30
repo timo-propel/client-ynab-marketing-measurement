@@ -98,7 +98,10 @@ class BigQueryReader:
         try:
             job = self.client.query(f"SELECT {columns} FROM `{table.raw}` WHERE {window_predicate(table, window)}",
                                     job_config=bigquery.QueryJobConfig(query_parameters=params))
-            for batch in job.result().to_arrow_iterable(bqstorage_client=self.storage):
+            # Hashing is one CPU, slower than the download; by default the client opens a thread and a
+            # queued page per read stream, which ran a 25M-row table out of 4 GiB. Two keep memory flat.
+            for batch in job.result().to_arrow_iterable(bqstorage_client=self.storage, max_stream_count=2,
+                                                         max_queue_size=2):
                 yield pa.Table.from_batches([batch]).cast(arrow_schema(table))
         except LoadError:
             raise

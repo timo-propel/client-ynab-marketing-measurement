@@ -93,7 +93,7 @@ variable "snowflake_loader_backfill" {
   description = "Manual backfill settings for snowflake-loader and id-hashing (SNOWFLAKE_TABLES, SNOWFLAKE_FROM, SNOWFLAKE_TO); empty for scheduled runs."
   type        = map(string)
   # Hash the runner sync's whole history (window ends match the sync of 29 Dec 2026); reset to {} after.
-  default = { SNOWFLAKE_FROM = "history", SNOWFLAKE_TO = "2026-12-29" }
+  default = { SNOWFLAKE_TABLES = "stg_amplitude_events", SNOWFLAKE_FROM = "history", SNOWFLAKE_TO = "2026-12-29" }
 
   validation {
     condition     = alltrue([for key in keys(var.snowflake_loader_backfill) : contains(["SNOWFLAKE_TABLES", "SNOWFLAKE_FROM", "SNOWFLAKE_TO"], key)])
