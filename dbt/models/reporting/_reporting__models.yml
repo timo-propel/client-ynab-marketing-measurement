@@ -2,7 +2,7 @@ version: 2
 
 models:
   - name: ad_spend_daily
-    description: YNAB's ad spend per platform, campaign and day in USD (JOB-010).
+    description: YNAB's ad spend per platform, campaign and day in USD, from Fivetran's Google Ads and Meta tables (JOB-010).
     columns:
       - name: ad_spend_key
         description: Platform, day and campaign; one row each.
@@ -21,8 +21,8 @@ models:
         tests: [not_null]
   - name: ad_spend_monthly_comparison
     description: >
-      Monthly spend per platform from ad_spend_daily next to the platform's own figures in Fivetran.
-      difference_share is (reported - platform) / platform; JOB-010 AC2 wants it within ±3%.
+      Monthly spend per platform from ad_spend_daily (Fivetran) next to YNAB's combined AGG_DAILY_PAID_AD_CAMPAIGNS.
+      difference_share is (spend_usd - ynab_spend_usd) / ynab_spend_usd; JOB-010 AC2 wants it within ±3%.
     columns:
       - name: platform
         tests: [not_null]

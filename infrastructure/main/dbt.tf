@@ -23,8 +23,8 @@ module "dbt_build_scheduled_job" {
   ]
 }
 
-# Reads table metadata in analytics and one MAX(date) per spend table. It has
-# no access to restricted datasets, so their entries report unknown.
+# Reads table metadata in analytics and raw_snowflake, and one MAX(date) per
+# spend table in analytics. It reads no restricted rows.
 module "data_checks_scheduled_job" {
   count  = var.data_checks_image_digest != null ? 1 : 0
   source = "../modules/scheduled_job"
