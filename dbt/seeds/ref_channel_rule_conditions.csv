@@ -2,17 +2,17 @@ rule_id,field,operator,pattern
 web_gclid,has_gclid,equals,true
 web_fbclid,has_fbclid,equals,true
 web_ttclid,has_ttclid,equals,true
-web_utm_paid_search_google,utm_medium,regex,^(cpc|ppc|paid|paid[-_ ]?search|sem|search[-_ ]?ads?)$
+web_utm_paid_search_google,utm_medium,regex,^(cpc|ppc|paid|paid[-_ ]?media|paid[-_ ]?search|sem|search[-_ ]?ads?)$
 web_utm_paid_search_google,utm_source,regex,google|adwords
-web_utm_paid_search_other,utm_medium,regex,^(cpc|ppc|paid|paid[-_ ]?search|sem|search[-_ ]?ads?)$
+web_utm_paid_search_other,utm_medium,regex,^(cpc|ppc|paid|paid[-_ ]?media|paid[-_ ]?search|sem|search[-_ ]?ads?)$
 web_utm_paid_search_other,utm_source,regex,bing|microsoft|duckduckgo|yahoo
-web_utm_paid_social_meta,utm_medium,regex,^(cpc|ppc|cpm|paid|paid[-_ ]?social|social[-_ ]?paid)$
+web_utm_paid_social_meta,utm_medium,regex,^(cpc|ppc|cpm|paid|paid[-_ ]?media|paid[-_ ]?social|social[-_ ]?paid)$
 web_utm_paid_social_meta,utm_source,regex,facebook|instagram|meta|^fb$|^ig$
-web_utm_paid_social_other,utm_medium,regex,^(cpc|ppc|cpm|paid|paid[-_ ]?social|social[-_ ]?paid)$
+web_utm_paid_social_other,utm_medium,regex,^(cpc|ppc|cpm|paid|paid[-_ ]?media|paid[-_ ]?social|social[-_ ]?paid)$
 web_utm_paid_social_other,utm_source,regex,tiktok|reddit|pinterest|snapchat|linkedin|twitter|^x$
 web_utm_paid_social_medium,utm_medium,regex,^(paid[-_ ]?social|social[-_ ]?paid)$
 web_utm_paid_search_medium,utm_medium,regex,^(paid[-_ ]?search|sem|search[-_ ]?ads?)$
-web_utm_paid_other,utm_medium,regex,^(cpc|ppc|cpm|cpa|paid|display|banner|programmatic)$
+web_utm_paid_other,utm_medium,regex,^(cpc|ppc|cpm|cpa|paid|paid[-_ ]?media|display|banner|programmatic)$
 web_utm_affiliate_source,utm_source,regex,impact|affiliate|partnerize|shareasale|^cj$
 web_utm_affiliate_medium,utm_medium,regex,affiliate
 web_utm_creator_medium,utm_medium,regex,influencer|creator|sponsor
@@ -22,21 +22,24 @@ web_utm_email_source,utm_source,regex,braze|newsletter|mailchimp|e-?mail
 web_utm_press_medium,utm_medium,regex,^(pr|press|podcast|earned)$
 web_utm_podcast_source,utm_source,regex,podcast
 web_utm_referral_programme,utm_medium,regex,^(referral[-_ ]?program(me)?|refer[-_ ]?a[-_ ]?friend)$
+web_utm_customer_referral,utm_source,regex,^customer[-_ ]?referral$
 web_utm_organic_social_medium,utm_medium,regex,^(social|organic[-_ ]?social|social[-_ ]?organic|community)$
-web_utm_organic_social_source,utm_source,regex,facebook|instagram|youtube|tiktok|reddit|twitter|^x$|linkedin|pinterest|threads|discord|^fb$|^ig$
+web_utm_organic_social_source,utm_source,regex,facebook|instagram|youtube|tiktok|reddit|twitter|^x$|linkedin|pinterest|threads|discord|linkin[-_ ]?bio|^fb$|^ig$
+web_utm_search_engine_source,utm_source,regex,(^|[.])(google|bing|duckduckgo|yahoo|ecosia|baidu|yandex|brave|kagi)[.][a-z.]+$
 web_utm_organic_search,utm_medium,regex,^organic$
 web_utm_app_store,utm_source,regex,app[-_ ]?store|play[-_ ]?store|google[-_ ]?play
 web_utm_direct,utm_source,regex,^[(]?direct[)]?$
 web_referrer_email,referring_domain,regex,^(mail[.]google[.]com|outlook[.](live|office)[.]com|mail[.]yahoo[.]com)$
 web_referrer_app_store,referring_domain,regex,^(apps[.]apple[.]com|play[.]google[.]com)$
-web_referrer_search,referring_domain,regex,(^|[.])(google|bing|duckduckgo|yahoo|ecosia|baidu|yandex|brave)[.][a-z.]+$
-web_referrer_social,referring_domain,regex,(^|[.])(facebook[.]com|instagram[.]com|t[.]co|twitter[.]com|x[.]com|reddit[.]com|youtube[.]com|tiktok[.]com|linkedin[.]com|lnkd[.]in|pinterest[.]com|threads[.]net)$
-survey_word_of_mouth,answer,regex,friend|family|co-?worker|colleague|word of mouth|spouse|partner|parent
+web_referrer_search,referring_domain,regex,(^|[.])(google|bing|duckduckgo|yahoo|ecosia|baidu|yandex|brave|kagi)[.][a-z.]+$
+web_referrer_social,referring_domain,regex,(^|[.])(facebook[.]com|instagram[.]com|t[.]co|twitter[.]com|x[.]com|reddit[.]com|youtube[.]com|tiktok[.]com|linkedin[.]com|lnkd[.]in|pinterest[.]com|threads[.]net|linkin[.]bio|com[.]reddit[.]frontpage)$
+survey_word_of_mouth,answer,regex,friend|family|co-?worker|colleague|peer[_ ]?referral|word of mouth|spouse|partner|parent
+survey_referral_programme,answer,regex,referral[_ ]?program
 survey_press,answer,regex,podcast|press|(^|[^a-z])news([^a-z]|$)|article|magazine|radio|(^|[^a-z])book([^a-z]|$)
 survey_creator,answer,regex,influencer|creator|youtuber|blogger
 survey_affiliate,answer,regex,affiliate
 survey_social,answer,regex,youtube|instagram|tiktok|facebook|reddit|twitter|social|pinterest|linkedin|threads|forum|community
 survey_search,answer,regex,search|google|bing
-survey_app_store,answer,regex,app ?store|play ?store|google play
+survey_app_store,answer,regex,app[_ ]?store|play[_ ]?store|google[_ ]?play
 survey_live_events,answer,regex,event|workshop|webinar|class
 survey_email,answer,regex,e-?mail|newsletter

@@ -2,13 +2,13 @@ rule_id,rule_version,rule_set,priority,channel_key,ad_platform,is_active,descrip
 web_gclid,1,web,10,paid_search,google_ads,true,A Google click ID on the landing page view (D13: click ID first).
 web_fbclid,1,web,11,paid_social,meta,true,A Meta click ID on the landing page view.
 web_ttclid,1,web,12,paid_social,,true,A TikTok click ID on the landing page view.
-web_utm_paid_search_google,1,web,20,paid_search,google_ads,true,A paid medium and a Google utm_source.
-web_utm_paid_search_other,1,web,21,paid_search,,true,"A paid medium and another search engine as utm_source, such as Bing."
-web_utm_paid_social_meta,1,web,22,paid_social,meta,true,"A paid medium and Facebook, Instagram or Meta as utm_source."
-web_utm_paid_social_other,1,web,23,paid_social,,true,"A paid medium and another social network as utm_source, such as TikTok or Reddit."
+web_utm_paid_search_google,2,web,20,paid_search,google_ads,true,A paid medium and a Google utm_source.
+web_utm_paid_search_other,2,web,21,paid_search,,true,"A paid medium and another search engine as utm_source, such as Bing."
+web_utm_paid_social_meta,2,web,22,paid_social,meta,true,"A paid medium and Facebook, Instagram or Meta as utm_source."
+web_utm_paid_social_other,2,web,23,paid_social,,true,"A paid medium and another social network as utm_source, such as TikTok or Reddit."
 web_utm_paid_social_medium,1,web,24,paid_social,,true,"utm_medium says paid social, whatever the source."
 web_utm_paid_search_medium,1,web,25,paid_search,,true,"utm_medium says paid search, whatever the source."
-web_utm_paid_other,1,web,29,paid_other,,true,"Any other paid medium, such as cpc, cpm, paid or display."
+web_utm_paid_other,2,web,29,paid_other,,true,"Any other paid medium, such as cpc, cpm, paid or display."
 web_utm_affiliate_source,1,web,30,affiliate,,true,"utm_source names Impact or an affiliate network."
 web_utm_affiliate_medium,1,web,31,affiliate,,true,utm_medium says affiliate.
 web_utm_creator_medium,1,web,32,creator,,true,"utm_medium says influencer, creator or sponsorship."
@@ -18,22 +18,25 @@ web_utm_email_source,1,web,41,email,,true,"utm_source names Braze, a newsletter 
 web_utm_press_medium,1,web,45,press,,true,"utm_medium says PR, press or podcast."
 web_utm_podcast_source,1,web,46,press,,true,utm_source names a podcast.
 web_utm_referral_programme,1,web,48,referral_programme,,true,utm_medium names YNAB's referral programme.
+web_utm_customer_referral,1,web,49,referral_programme,,true,"utm_source is customer_referral, YNAB's referral link (first report, 30 Dec 2026)."
 web_utm_organic_social_medium,1,web,50,organic_social,,true,"utm_medium says social or community, without a paid medium."
-web_utm_organic_social_source,1,web,51,organic_social,,true,"utm_source is a social network, without a paid medium."
+web_utm_organic_social_source,2,web,51,organic_social,,true,"utm_source is a social network, without a paid medium."
+web_utm_search_engine_source,1,web,54,organic_search,,true,"utm_source is a search engine domain, such as search.brave.com or ecosia.org, without a paid medium (first report, 30 Dec 2026)."
 web_utm_organic_search,1,web,55,organic_search,,true,utm_medium is organic.
 web_utm_app_store,1,web,56,app_store,,true,utm_source names an app store.
 web_utm_direct,1,web,58,direct,,true,utm_source says direct.
 web_referrer_email,1,web,70,email,,true,"No click ID or UTM rule fired, and the referrer is a webmail client."
 web_referrer_app_store,1,web,71,app_store,,true,"No click ID or UTM rule fired, and the referrer is an app store page."
-web_referrer_search,1,web,72,organic_search,,true,"No click ID or UTM rule fired, and the referrer is a search engine (D13: UTM before referrer)."
-web_referrer_social,1,web,73,organic_social,,true,"No click ID or UTM rule fired, and the referrer is a social network."
-survey_word_of_mouth,1,survey,100,word_of_mouth,,true,"The answer names a friend, family member, partner or colleague."
+web_referrer_search,2,web,72,organic_search,,true,"No click ID or UTM rule fired, and the referrer is a search engine (D13: UTM before referrer)."
+web_referrer_social,2,web,73,organic_social,,true,"No click ID or UTM rule fired, and the referrer is a social network."
+survey_word_of_mouth,2,survey,100,word_of_mouth,,true,"The answer names a friend, family member, partner or colleague."
+survey_referral_programme,1,survey,105,referral_programme,,true,"The answer is YNAB's referral_program option (first report, 30 Dec 2026)."
 survey_press,1,survey,110,press,,true,"The answer names a podcast, the press, an article, radio or a book."
 survey_creator,1,survey,120,creator,,true,"The answer names an influencer, creator, YouTuber or blogger."
 survey_affiliate,1,survey,125,affiliate,,true,The answer names an affiliate.
 survey_social,1,survey,130,organic_social,,true,"The answer names a social network or community. A survey can't tell paid from organic, so D3 counts it organic."
 survey_search,1,survey,140,organic_search,,true,The answer names a search engine.
-survey_app_store,1,survey,150,app_store,,true,The answer names an app store.
+survey_app_store,2,survey,150,app_store,,true,The answer names an app store.
 survey_live_events,1,survey,160,live_events,,true,"The answer names an event, workshop, webinar or class."
 survey_email,1,survey,170,email,,true,The answer names email or a newsletter.
 referral_any,1,referral,200,referral_programme,,true,Every redemption in YNAB's referral programme is the referral channel.
