@@ -30,4 +30,5 @@ sources:
       - name: amplitude_merge_ids
         description: >
           Amplitude's AMPLITUDE.MERGE_IDS_211694, one row per Amplitude ID merged into another
-          (anonymous device to known user), from 1 Jan 2021. Both IDs hashed as amplitude_id.
+          (anonymous device to known user), from 1 Jan 2021: amplitude_id was merged into
+          merged_amplitude_id, the surviving ID. Both IDs hashed as amplitude_id.
