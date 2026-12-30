@@ -353,6 +353,12 @@ unit_tests:
           - {touchpoint_id: survey_facebook, touchpoint_type: survey_answer, rule_set: survey, has_gclid: false, has_fbclid: false, has_ttclid: false, survey_answer: Facebook}
           - {touchpoint_id: referral, touchpoint_type: referral, rule_set: referral, has_gclid: false, has_fbclid: false, has_ttclid: false}
           - {touchpoint_id: unmatched, touchpoint_type: web_session, rule_set: web, has_gclid: false, has_fbclid: false, has_ttclid: false, utm_source: some-partner, utm_medium: link}
+          - {touchpoint_id: utm_paid_media, touchpoint_type: first_touch_utm, rule_set: web, has_gclid: false, has_fbclid: false, has_ttclid: false, utm_source: google, utm_medium: paid_media}
+          - {touchpoint_id: utm_customer_referral, touchpoint_type: web_session, rule_set: web, has_gclid: false, has_fbclid: false, has_ttclid: false, utm_source: customer_referral}
+          - {touchpoint_id: utm_search_domain, touchpoint_type: first_touch_utm, rule_set: web, has_gclid: false, has_fbclid: false, has_ttclid: false, utm_source: search.brave.com, utm_medium: referral}
+          - {touchpoint_id: survey_peer, touchpoint_type: survey_answer, rule_set: survey, has_gclid: false, has_fbclid: false, has_ttclid: false, survey_answer: peer_referral}
+          - {touchpoint_id: survey_referral_program, touchpoint_type: survey_answer, rule_set: survey, has_gclid: false, has_fbclid: false, has_ttclid: false, survey_answer: referral_program}
+          - {touchpoint_id: survey_app_store_code, touchpoint_type: survey_answer, rule_set: survey, has_gclid: false, has_fbclid: false, has_ttclid: false, survey_answer: app_store}
           - {touchpoint_id: in_initiative, touchpoint_type: web_session, touchpoint_date: '2027-03-10', rule_set: web, has_gclid: false, has_fbclid: false, has_ttclid: false, utm_source: facebook, utm_medium: cpc, utm_campaign: Live-Event-NYC}
           - {touchpoint_id: after_initiative, touchpoint_type: web_session, touchpoint_date: '2027-04-10', rule_set: web, has_gclid: false, has_fbclid: false, has_ttclid: false, utm_source: facebook, utm_medium: cpc, utm_campaign: Live-Event-NYC}
       # dbt sees only the inputs listed here. These fixtures are symlinks to the
@@ -387,5 +393,11 @@ unit_tests:
         - {touchpoint_id: survey_facebook, channel_key: organic_social, channel_status: matched, channel_rule_id: survey_social, ad_platform: null}
         - {touchpoint_id: referral, channel_key: referral_programme, channel_status: matched, channel_rule_id: referral_any, ad_platform: null}
         - {touchpoint_id: unmatched, channel_key: direct, channel_status: unmapped, channel_rule_id: null, ad_platform: null}
+        - {touchpoint_id: utm_paid_media, channel_key: paid_search, channel_status: matched, channel_rule_id: web_utm_paid_search_google, ad_platform: google_ads}
+        - {touchpoint_id: utm_customer_referral, channel_key: referral_programme, channel_status: matched, channel_rule_id: web_utm_customer_referral, ad_platform: null}
+        - {touchpoint_id: utm_search_domain, channel_key: organic_search, channel_status: matched, channel_rule_id: web_utm_search_engine_source, ad_platform: null}
+        - {touchpoint_id: survey_peer, channel_key: word_of_mouth, channel_status: matched, channel_rule_id: survey_word_of_mouth, ad_platform: null}
+        - {touchpoint_id: survey_referral_program, channel_key: referral_programme, channel_status: matched, channel_rule_id: survey_referral_programme, ad_platform: null}
+        - {touchpoint_id: survey_app_store_code, channel_key: app_store, channel_status: matched, channel_rule_id: survey_app_store, ad_platform: null}
         - {touchpoint_id: in_initiative, channel_key: paid_social, channel_status: matched, channel_rule_id: web_utm_paid_social_meta, ad_platform: meta, initiative_id: live_events_spring_2027}
         - {touchpoint_id: after_initiative, channel_key: paid_social, channel_status: matched, channel_rule_id: web_utm_paid_social_meta, ad_platform: meta, initiative_id: null}
