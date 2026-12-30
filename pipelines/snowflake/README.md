@@ -88,4 +88,4 @@ Run by Timo on `ynab-dbt` (agentic-loki) on 29 Dec 2026, written to `gs://propel
 | `stg_amplitude_events` | 2025-01-01..2026-12-29 | 25,031,547 | 727 | 382 |
 | `subscriptions` | snapshot | 2,785,272 | 4,061 | 0 |
 
-Windows end before the given date. id-hashing wrote the same rows and days to `landing_snowflake` on 30 Dec 2026, and every hashed value is 64 hex characters. On 30 Dec 2026 the sync route was closed: `snowflake_sync_open = false` removed the write-only account, and `snowflake_sync_prefix` was cleared. Runner cleanup (VPN off, Google sign-in revoked, clone deleted) is waiting for Timo's listing.
+Windows end before the given date. id-hashing wrote the same rows and days to `landing_snowflake` on 30 Dec 2026, and every hashed value is 64 hex characters. On 30 Dec 2026 the sync route was closed: `snowflake_sync_open = false` removed the write-only account, and `snowflake_sync_prefix` was cleared. Timo cleaned up the runner on 30 Dec 2026: VPN off, Google sign-in revoked, and the `ynab-sync` clone deleted. His listing of the working directory shows no `ynab-sync`, and `~/.config/gcloud/application_default_credentials.json` no longer exists.
