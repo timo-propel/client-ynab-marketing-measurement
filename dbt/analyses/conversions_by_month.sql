@@ -7,6 +7,15 @@
 -- new-subscriber report to compare them. Apple reactivations since January
 -- 2026 are a known undercount (Apple cancellation gap), not a mismatch.
 --
+-- YNAB's first_subscribed_at runs above our first subscriptions for two known
+-- reasons (counts of 30 Dec 2026, users first subscribed Jan 2025 to Nov 2026):
+--   about 75,000 are YNAB Together family members with no subscription row of
+--   their own; D1 leaves group subscriptions out of the paid conversions;
+--   about 40,000 have no row on YNAB's date and a first paid row 1 to 14 days
+--   (sometimes more) later, so they count in a nearby month.
+-- About 34,500 have no subscription row at all and no YNAB Together source;
+-- YNAB's own data holds no row that explains them.
+--
 -- app_trial_started is the app's own "Started Trial" event, next to our
 -- trial_started (account creation). JOB-004's report shows it fall about 42%
 -- from July (47,690) to August 2025 (27,877) while other funnel events stay

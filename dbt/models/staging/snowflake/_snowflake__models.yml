@@ -51,7 +51,7 @@ models:
         description: YNAB's first paid subscription time for the user.
   - name: stg_snowflake__subscriptions
     description: >
-      Subscription rows from YNAB's app database, without rows Artie marks deleted. Web and Google
+      Subscription rows from YNAB's app database, deleted ones included (is_deleted_in_app). Web and Google
       keep one row per subscription and renew it in place; Apple writes one row per billing period.
     columns:
       - name: subscription_id
@@ -87,6 +87,11 @@ models:
           since January 2026 mostly have none (the Apple cancellation gap).
       - name: canceled_at
         description: Recorded cancellation; web and Google only. No Apple row has ever had one.
+      - name: is_deleted_in_app
+        description: >
+          The row was deleted from YNAB's app database (Artie), mostly with the account. Kept, because
+          the subscription happened; a third of all rows by December 2026.
+        data_tests: [not_null]
   - name: stg_snowflake__amplitude_events
     description: >
       Amplitude events of the types D2 approved, from 1 Jan 2025. 40% of page views have no user
