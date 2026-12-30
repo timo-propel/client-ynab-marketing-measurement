@@ -175,7 +175,7 @@ variable "dbt_build_schedule_enabled" {
 variable "data_checks_image_digest" {
   description = "Immutable data-checks image reported by the Build job image workflow. Null until the first build."
   type        = string
-  default     = "us-east4-docker.pkg.dev/propel-ynab-rt/ynab-jobs/data-checks@sha256:bbf64ddec3107aaf44b792fa8fafc889167029923100a4287bc64eb6125e5ede"
+  default     = "us-east4-docker.pkg.dev/propel-ynab-rt/ynab-jobs/data-checks@sha256:6982bd8c98aa167a32e17ada42826cc634ffdca23afe2dc9c4aa78e3c7f89837"
   nullable    = true
 
   validation {
