@@ -75,4 +75,17 @@ Afterwards `snowflake_sync_open = false` removes the sync account, so the bucket
 
 ### Sync record
 
-Not run yet. Record here the date, the sync folder, the tables with their row counts, the loader's Workflow execution, and the listing that shows nothing was left on the runner.
+Run by Timo on `ynab-dbt` (agentic-loki) on 29 Dec 2026, written to `gs://propel-ynab-restricted-snowflake-sync/sync-20261229T223723Z`. Every table matched Snowflake on every day. The loader loaded the folder on 30 Dec 2026 (Workflow execution `e83d45af-ad26-479a-bc18-b665c5fd4219`), with the same counts.
+
+| Table | Window | Rows | Days | Email- or IP-like UTMs nulled |
+|---|---|---:|---:|---:|
+| `agg_daily_paid_ad_campaigns` | 2022-01-01..2026-12-29 | 7,096 | 1,088 | 0 |
+| `amplitude_merge_ids` | 2021-01-01..2026-12-29 | 18,476,916 | 2,187 | 0 |
+| `dim_users` | snapshot | 9,284,594 | 4,134 | 255 |
+| `facebook_ads_daily` | 2022-01-01..2026-12-29 | 4,195 | 1,320 | 0 |
+| `fact_referrals` | snapshot | 195,740 | 3,515 | 0 |
+| `google_ads_daily` | 2004-01-01..2026-12-29 | 55,966 | 7,363 | 0 |
+| `stg_amplitude_events` | 2025-01-01..2026-12-29 | 25,031,547 | 727 | 382 |
+| `subscriptions` | snapshot | 2,785,272 | 4,061 | 0 |
+
+Windows end before the given date. id-hashing wrote the same rows and days to `landing_snowflake` on 30 Dec 2026, and every hashed value is 64 hex characters. On 30 Dec 2026 the sync route was closed: `snowflake_sync_open = false` removed the write-only account, and `snowflake_sync_prefix` was cleared. Runner cleanup (VPN off, Google sign-in revoked, clone deleted) is waiting for Timo's listing.
