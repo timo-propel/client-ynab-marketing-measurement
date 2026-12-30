@@ -68,7 +68,7 @@ tables:
     workload: snowflake-loader
     checks: &stg_amplitude_events
       freshness: *daily
-      rowVolume: unconfigured
+      rowVolume: {expected: {min: 22500000, max: null}}
       conversions: not-applicable
       channelMix: not-applicable
   - table: propel-ynab-analytics.landing_snowflake.stg_amplitude_events
