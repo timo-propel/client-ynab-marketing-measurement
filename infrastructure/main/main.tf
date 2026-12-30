@@ -98,6 +98,8 @@ locals {
         key == "restricted:raw_snowflake" ? [local.id_hashing] : [],
         item.project_key == "analytics" && startswith(item.dataset_id, "landing_") ? [google_service_account.jobs["dbt"].member] : [],
       )
+      # Table size and modified time only, no rows (Timo, 30 Dec 2026, JOB-010).
+      metadataViewer = key == "restricted:raw_snowflake" ? [google_service_account.jobs["data-checks"].member] : []
     }
   }
 
