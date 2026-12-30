@@ -62,6 +62,9 @@ main:
           args:
             name: $${"projects/" + project + "/locations/" + region + "/jobs/" + workload}
             body: {}
+            # The connector waits 30 minutes by default; wait as long as the job may run, plus start-up.
+            connector_params:
+              timeout: ${connector_timeout_seconds}
           result: cloud_run_execution_result
         except:
           as: ignored

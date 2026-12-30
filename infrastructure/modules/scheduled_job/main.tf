@@ -209,6 +209,8 @@ resource "google_workflows_workflow" "workflow" {
     schedule           = var.schedule
     state_project      = var.project_id
     firestore_database = var.firestore_database
+    # Above the job's own timeout, so the job, never the Workflow, decides when a run has taken too long.
+    connector_timeout_seconds = var.job_timeout_seconds + 600
   })
 
   lifecycle {

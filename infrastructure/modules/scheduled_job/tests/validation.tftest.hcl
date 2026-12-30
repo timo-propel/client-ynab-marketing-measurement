@@ -154,6 +154,15 @@ run "scheduled_job_contract" {
     )
     error_message = "Workflow fixed failure or zero-retry contract changed."
   }
+
+  assert {
+    condition = one([
+      for step in yamldecode(google_workflows_workflow.workflow.source_contents).main.steps :
+      step.run_job.try.args.connector_params.timeout
+      if contains(keys(step), "run_job")
+    ]) > 600
+    error_message = "The Workflow must wait longer than the job's own timeout."
+  }
 }
 
 run "tagged_image_is_rejected" {
