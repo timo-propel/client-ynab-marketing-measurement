@@ -136,7 +136,7 @@ models:
       - name: platform
         description: iOS, Web, Android or NULL.
       - name: has_external_referrer
-        description: True when referring_domain is set and is not ynab.com or a subdomain (D8).
+        description: "True when referring_domain is set and is not one of YNAB's own domains (D8): ynab.com, youneedabudget.com or a subdomain of either."
         data_tests: [not_null]
   - name: stg_snowflake__referrals
     description: Referrals in YNAB's referral programme, one row per referral.

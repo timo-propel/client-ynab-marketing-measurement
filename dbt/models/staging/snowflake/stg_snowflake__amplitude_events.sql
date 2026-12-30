@@ -50,8 +50,8 @@ renamed as (
 
 select
     *,
-    -- ynab.com and its subdomains are not a source (D8).
+    -- YNAB's own domains are not a source (D8): ynab.com, its old domain
+    -- youneedabudget.com, and their subdomains.
     referring_domain is not null
-        and referring_domain != 'ynab.com'
-        and not ends_with(referring_domain, '.ynab.com') as has_external_referrer
+        and not regexp_contains(referring_domain, r'(^|\.)(ynab|youneedabudget)\.com$') as has_external_referrer
 from renamed
