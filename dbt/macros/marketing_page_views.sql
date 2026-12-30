@@ -7,14 +7,15 @@
     event_utm_source and event_utm_medium, which fill utm_source and
     utm_medium. external_referring_domain drops ynab.com and its subdomains
     (D8). source_signal is the strongest signal present, by D13's precedence:
-    click_id, utm, referrer.
+    click_id, utm, referrer. A page view loaded for a referrer that turns out
+    to be YNAB's own (youneedabudget.com, the old domain) has no source, so it
+    is left out.
 
     Page views and the old website events overlap from January to May 2025, so
     each visit counts once (D2, 29 Dec 2026): a website event is left out when
     the same visitor has a page view in the same visit, that is the same
     Amplitude session, or within web_session_timeout_minutes when either has
-    no session. Every loaded page view carries a source, so any page view
-    counts.
+    no session. Only page views with a source count for this.
 #}
 {% macro marketing_page_views() %}
     select
@@ -43,13 +44,18 @@
             when has_external_referrer then 'referrer'
         end as source_signal
     from {{ ref('stg_snowflake__amplitude_events') }} as e
-    where e.event_type = '[Amplitude] Page Viewed'
+    where (e.has_gclid or e.has_fbclid or e.has_ttclid or e.has_external_referrer
+        or coalesce(e.utm_source, e.event_utm_source, e.utm_medium, e.event_utm_medium, e.utm_campaign, e.utm_content, e.utm_term) is not null)
+    and (
+        e.event_type = '[Amplitude] Page Viewed'
         or (
             e.event_type in ('Viewed Home', 'Viewed Pricing', 'Viewed 34 Day Trial', 'Viewed Prospect Landing Page')
             and not exists (
                 select 1
                 from {{ ref('stg_snowflake__amplitude_events') }} as p
                 where p.event_type = '[Amplitude] Page Viewed'
+                    and (p.has_gclid or p.has_fbclid or p.has_ttclid or p.has_external_referrer
+                        or coalesce(p.utm_source, p.utm_medium, p.utm_campaign, p.utm_content, p.utm_term) is not null)
                     and p.amplitude_id = e.amplitude_id
                     and (
                         p.amplitude_session_id = e.amplitude_session_id
@@ -60,4 +66,5 @@
                     )
             )
         )
+    )
 {% endmacro %}

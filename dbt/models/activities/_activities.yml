@@ -191,6 +191,9 @@ unit_tests:
           - {event_id: h1, event_type: Viewed Home, event_at: '2025-03-02 09:00:01', amplitude_id: v3, amplitude_session_id: 400, event_utm_source: google, event_utm_medium: cpc, has_external_referrer: false}
           - {event_id: h2, event_type: Viewed Home, event_at: '2025-03-02 09:10:00', amplitude_id: v3, amplitude_session_id: null, event_utm_source: google, event_utm_medium: cpc, has_external_referrer: false}
           - {event_id: h3, event_type: Viewed Pricing, event_at: '2025-03-05 09:00:00', amplitude_id: v3, amplitude_session_id: 500, event_utm_source: google, event_utm_medium: cpc, has_external_referrer: false}
+          # v4: referred only by YNAB's old domain (no source, D8), then by an outside site.
+          - {event_id: o1, event_type: '[Amplitude] Page Viewed', event_at: '2026-06-01 09:00:00', amplitude_id: v4, amplitude_session_id: 600, referring_domain: aus.youneedabudget.com, has_external_referrer: false}
+          - {event_id: o2, event_type: '[Amplitude] Page Viewed', event_at: '2026-06-02 09:00:00', amplitude_id: v4, amplitude_session_id: 700, referring_domain: reddit.com, has_external_referrer: true}
       - input: ref('id_user_identifiers')
         rows: []
     expect:
@@ -203,6 +206,7 @@ unit_tests:
         - {_source_record_id: e7, anonymous_customer_id: amplitude_v2, activity_occurrence: 1}
         - {_source_record_id: p1, anonymous_customer_id: amplitude_v3, activity_occurrence: 1}
         - {_source_record_id: h3, anonymous_customer_id: amplitude_v3, activity_occurrence: 2}
+        - {_source_record_id: o2, anonymous_customer_id: amplitude_v4, activity_occurrence: 1}
 
   - name: act_user__web_session_started_joins_user
     description: >
