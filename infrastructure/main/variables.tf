@@ -110,7 +110,7 @@ variable "snowflake_sync_open" {
 variable "id_hashing_image_digest" {
   description = "Immutable id-hashing image reported by the Build job image workflow. Null until the first build."
   type        = string
-  default     = "us-east4-docker.pkg.dev/propel-ynab-rt/ynab-jobs/id-hashing@sha256:efb704b4a2ffff03865b1ea7920c0ae64cc9fa689b2f6c4624f734b4f656e717"
+  default     = "us-east4-docker.pkg.dev/propel-ynab-rt/ynab-jobs/id-hashing@sha256:4d7051a62d6e1917bb46a86241930b0fa9bf24a6572cea45cd44a8b3597c9ae0"
   nullable    = true
 
   validation {
