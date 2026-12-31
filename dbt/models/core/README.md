@@ -38,3 +38,12 @@ Rules:
 - `activity_stream` gives every Amplitude activity without a user the user its `amplitude_<id>` resolves to, so pre-signup sessions and merged devices join the user's stream. `act_user__identifier_linked` records each resolved Amplitude or device ID as an activity at `first_linked_at`.
 - `tests/assert_identity_bridge_is_consistent.sql` checks that a user is named exactly when resolved, every user is its own person, and the link activities match the bridge. `reporting.identity_resolution_monthly` reports how many conversions have a resolved pre-conversion touch and how many new users have a linked pre-signup visitor.
 
+
+### What links on real data (dbt-build, 31 Dec 2026)
+
+JOB-006's natural run on the image built from `bbf84b5` (data through 28 Dec 2026). Every JOB-007 model, unit test and data test passed, including `assert_identity_bridge_is_consistent`.
+
+- **Amplitude IDs:** 24,801,152 of 27,714,529 resolve to a user (89%): 18,174,441 by an Amplitude merge, 6,506,057 by YNAB's user record, 120,571 by an event with a user ID and 83 by shared device. 2,913,099 stay visitors, 297,361 of them merged into an ID no known user has. 278 are ties.
+- **Devices:** 11,390,279 of 14,529,856 resolve (78%); 90,046 are ties, mostly devices YNAB names as two users' last device.
+- **Trial starts with a linked pre-signup visitor (AC4):** 20% to 23% a month from July to November 2026 (13,983 of 69,208 in July). Merges supply most of them, and a growing share: 50% in July, 85% in November. Shared devices add 1 to 6 a month.
+- **Subscription starts with a resolved web session in their D6 window (AC3):** 40% to 43% a month. Almost every subscription start (99.8%) has some Amplitude activity in the window, because subscribers use the app.
