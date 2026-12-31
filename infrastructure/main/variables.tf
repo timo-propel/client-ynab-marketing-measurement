@@ -148,7 +148,7 @@ variable "id_hashing_schedule_enabled" {
 variable "dbt_build_image_digest" {
   description = "Immutable dbt-build image reported by the Build job image workflow. Null until the first build."
   type        = string
-  default     = "us-east4-docker.pkg.dev/propel-ynab-rt/ynab-jobs/dbt-build@sha256:c557b04f099a8592a6814d5b3416131d164637967881c6565c3226f556f2bd70"
+  default     = "us-east4-docker.pkg.dev/propel-ynab-rt/ynab-jobs/dbt-build@sha256:535169332c77418a4d9b58f2046886fdf9e4c5d8a29e554777daa41e39fb5a8a"
   nullable    = true
 
   validation {
