@@ -376,28 +376,30 @@ unit_tests:
         rows:
           - {initiative_id: live_events_spring_2027, campaign_pattern: '^live-event', starts_on: '2027-03-01', ends_on: '2027-03-31', is_active: true}
     expect:
+      # dbt takes the compared columns from the first expected row and does not
+      # fill missing keys, so every expected row lists the same columns.
       rows:
-        - {touchpoint_id: gclid, channel_key: paid_search, channel_status: matched, channel_rule_id: web_gclid, ad_platform: google_ads}
-        - {touchpoint_id: fbclid, channel_key: paid_social, channel_status: matched, channel_rule_id: web_fbclid, ad_platform: meta}
-        - {touchpoint_id: ttclid, channel_key: paid_social, channel_status: matched, channel_rule_id: web_ttclid, ad_platform: null}
-        - {touchpoint_id: utm_google_cpc, channel_key: paid_search, channel_status: matched, channel_rule_id: web_utm_paid_search_google, ad_platform: google_ads}
-        - {touchpoint_id: utm_meta_paid, channel_key: paid_social, channel_status: matched, channel_rule_id: web_utm_paid_social_meta, ad_platform: meta}
-        - {touchpoint_id: utm_impact, channel_key: affiliate, channel_status: matched, channel_rule_id: web_utm_affiliate_source, ad_platform: null}
-        - {touchpoint_id: utm_creator, channel_key: creator, channel_status: matched, channel_rule_id: web_utm_creator_medium, ad_platform: null}
-        - {touchpoint_id: utm_email, channel_key: email, channel_status: matched, channel_rule_id: web_utm_email_medium, ad_platform: null}
-        - {touchpoint_id: utm_organic_social, channel_key: organic_social, channel_status: matched, channel_rule_id: web_utm_organic_social_source, ad_platform: null}
-        - {touchpoint_id: ref_search, channel_key: organic_search, channel_status: matched, channel_rule_id: web_referrer_search, ad_platform: null}
-        - {touchpoint_id: ref_webmail, channel_key: email, channel_status: matched, channel_rule_id: web_referrer_email, ad_platform: null}
-        - {touchpoint_id: first_touch, channel_key: organic_search, channel_status: matched, channel_rule_id: web_utm_organic_search, ad_platform: null}
-        - {touchpoint_id: survey_friend, channel_key: word_of_mouth, channel_status: matched, channel_rule_id: survey_word_of_mouth, ad_platform: null}
-        - {touchpoint_id: survey_facebook, channel_key: organic_social, channel_status: matched, channel_rule_id: survey_social, ad_platform: null}
-        - {touchpoint_id: referral, channel_key: referral_programme, channel_status: matched, channel_rule_id: referral_any, ad_platform: null}
-        - {touchpoint_id: unmatched, channel_key: direct, channel_status: unmapped, channel_rule_id: null, ad_platform: null}
-        - {touchpoint_id: utm_paid_media, channel_key: paid_search, channel_status: matched, channel_rule_id: web_utm_paid_search_google, ad_platform: google_ads}
-        - {touchpoint_id: utm_customer_referral, channel_key: referral_programme, channel_status: matched, channel_rule_id: web_utm_customer_referral, ad_platform: null}
-        - {touchpoint_id: utm_search_domain, channel_key: organic_search, channel_status: matched, channel_rule_id: web_utm_search_engine_source, ad_platform: null}
-        - {touchpoint_id: survey_peer, channel_key: word_of_mouth, channel_status: matched, channel_rule_id: survey_word_of_mouth, ad_platform: null}
-        - {touchpoint_id: survey_referral_program, channel_key: referral_programme, channel_status: matched, channel_rule_id: survey_referral_programme, ad_platform: null}
-        - {touchpoint_id: survey_app_store_code, channel_key: app_store, channel_status: matched, channel_rule_id: survey_app_store, ad_platform: null}
+        - {touchpoint_id: gclid, channel_key: paid_search, channel_status: matched, channel_rule_id: web_gclid, ad_platform: google_ads, initiative_id: null}
+        - {touchpoint_id: fbclid, channel_key: paid_social, channel_status: matched, channel_rule_id: web_fbclid, ad_platform: meta, initiative_id: null}
+        - {touchpoint_id: ttclid, channel_key: paid_social, channel_status: matched, channel_rule_id: web_ttclid, ad_platform: null, initiative_id: null}
+        - {touchpoint_id: utm_google_cpc, channel_key: paid_search, channel_status: matched, channel_rule_id: web_utm_paid_search_google, ad_platform: google_ads, initiative_id: null}
+        - {touchpoint_id: utm_meta_paid, channel_key: paid_social, channel_status: matched, channel_rule_id: web_utm_paid_social_meta, ad_platform: meta, initiative_id: null}
+        - {touchpoint_id: utm_impact, channel_key: affiliate, channel_status: matched, channel_rule_id: web_utm_affiliate_source, ad_platform: null, initiative_id: null}
+        - {touchpoint_id: utm_creator, channel_key: creator, channel_status: matched, channel_rule_id: web_utm_creator_medium, ad_platform: null, initiative_id: null}
+        - {touchpoint_id: utm_email, channel_key: email, channel_status: matched, channel_rule_id: web_utm_email_medium, ad_platform: null, initiative_id: null}
+        - {touchpoint_id: utm_organic_social, channel_key: organic_social, channel_status: matched, channel_rule_id: web_utm_organic_social_source, ad_platform: null, initiative_id: null}
+        - {touchpoint_id: ref_search, channel_key: organic_search, channel_status: matched, channel_rule_id: web_referrer_search, ad_platform: null, initiative_id: null}
+        - {touchpoint_id: ref_webmail, channel_key: email, channel_status: matched, channel_rule_id: web_referrer_email, ad_platform: null, initiative_id: null}
+        - {touchpoint_id: first_touch, channel_key: organic_search, channel_status: matched, channel_rule_id: web_utm_organic_search, ad_platform: null, initiative_id: null}
+        - {touchpoint_id: survey_friend, channel_key: word_of_mouth, channel_status: matched, channel_rule_id: survey_word_of_mouth, ad_platform: null, initiative_id: null}
+        - {touchpoint_id: survey_facebook, channel_key: organic_social, channel_status: matched, channel_rule_id: survey_social, ad_platform: null, initiative_id: null}
+        - {touchpoint_id: referral, channel_key: referral_programme, channel_status: matched, channel_rule_id: referral_any, ad_platform: null, initiative_id: null}
+        - {touchpoint_id: unmatched, channel_key: direct, channel_status: unmapped, channel_rule_id: null, ad_platform: null, initiative_id: null}
+        - {touchpoint_id: utm_paid_media, channel_key: paid_search, channel_status: matched, channel_rule_id: web_utm_paid_search_google, ad_platform: google_ads, initiative_id: null}
+        - {touchpoint_id: utm_customer_referral, channel_key: referral_programme, channel_status: matched, channel_rule_id: web_utm_customer_referral, ad_platform: null, initiative_id: null}
+        - {touchpoint_id: utm_search_domain, channel_key: organic_search, channel_status: matched, channel_rule_id: web_utm_search_engine_source, ad_platform: null, initiative_id: null}
+        - {touchpoint_id: survey_peer, channel_key: word_of_mouth, channel_status: matched, channel_rule_id: survey_word_of_mouth, ad_platform: null, initiative_id: null}
+        - {touchpoint_id: survey_referral_program, channel_key: referral_programme, channel_status: matched, channel_rule_id: survey_referral_programme, ad_platform: null, initiative_id: null}
+        - {touchpoint_id: survey_app_store_code, channel_key: app_store, channel_status: matched, channel_rule_id: survey_app_store, ad_platform: null, initiative_id: null}
         - {touchpoint_id: in_initiative, channel_key: paid_social, channel_status: matched, channel_rule_id: web_utm_paid_social_meta, ad_platform: meta, initiative_id: live_events_spring_2027}
         - {touchpoint_id: after_initiative, channel_key: paid_social, channel_status: matched, channel_rule_id: web_utm_paid_social_meta, ad_platform: meta, initiative_id: null}
