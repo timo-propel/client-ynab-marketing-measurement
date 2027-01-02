@@ -167,9 +167,9 @@ variable "dbt_build_schedule" {
 }
 
 variable "dbt_build_schedule_enabled" {
-  description = "Keep false until Timo approves a natural run. The approved run on 31 Dec 2026 07:00 UTC failed on JOB-008's touchpoint_classification unit test."
+  description = "Timo approved one natural run on 2 Jan 2027, for 3 Jan 2027 07:00 UTC on the image from 3719f3c. Set back to false after that run."
   type        = bool
-  default     = false
+  default     = true
 }
 
 variable "data_checks_image_digest" {
